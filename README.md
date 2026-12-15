@@ -1,31 +1,19 @@
 # Frontend Program
 
-Arquitetura de referência em JavaScript com Web Components. O estado de interação usa um iterador gerador. Os métodos da API aplicam as regras da aplicação. O exemplo também tem uma versão secundária em TypeScript Lite.
+Frontend Program é uma arquitetura para organizar aplicações JavaScript com Web Components. Cada componente administra o estado da própria interface. O programa coordena as regras da aplicação, os dados compartilhados e o ciclo de vida. O navegador fornece os elementos HTML e os eventos que conectam essas partes.
 
-## Experimente
+## Como o framework se organiza
 
-- [JavaScript · Contador interativo](https://icaroglauco-lab2.github.io/frontend-program/)
-- [TypeScript Lite · Contador com contratos tipados](https://icaroglauco-lab2.github.io/frontend-program/lite/)
+| Módulo | Responsabilidade |
+| --- | --- |
+| [`main.js`](src/js/main.js) | Encontra o elemento de montagem, carrega os estilos e inicializa o programa uma vez. |
+| [`program.js`](src/js/program.js) | Monta os componentes, conecta os eventos, valida as operações e é dono dos dados da aplicação. Expõe uma API com operações nomeadas. |
+| [`components.js`](src/js/components.js) | Define classes que estendem `HTMLElement`. Cada componente cria seus elementos, renderiza os dados recebidos e mantém seu estado de interface. |
+| [`state.js`](src/js/state.js) | Define o gerador que recebe uma função de transição e devolve o estado atualizado. |
 
-Com Node.js 22.18 ou superior, na raiz do repositório:
+## Duas funções para `.next()`
 
-```sh
-npm ci
-npm run example:state
-npm run example:state:lite
-npm run dev
-```
-
-Os comandos de terminal imprimem os estados de um painel antes e depois de dois reducers. No endereço do Vite, `/` abre o contador em JavaScript e `/lite/` abre a versão em TypeScript. Os dois contadores permitem adicionar e remover unidades, abrir a regra e testar os limites.
-
-```sh
-npm run build
-npm run preview
-```
-
-## Leitura guiada do código JavaScript
-
-### 1. Siga o primeiro `.next()` em `main.js`
+### Inicializar o programa
 
 ```js
 const first = program(mount).next();
@@ -34,37 +22,52 @@ if (first.done) throw new Error('O programa não entregou a API.');
 export const app = first.value;
 ```
 
-`program(mount)` cria o gerador. O primeiro `.next()` executa a montagem até o `yield` que entrega a API. A partir daí, o código pode chamar `app.adjust()`, `app.snapshot()` e `app.destroy()`. [Ponto de entrada](src/js/main.js) · [Montagem e API](src/js/program.js)
+Chamar `program(mount)` cria o iterador. O primeiro `.next()` executa o corpo de `function* program` até o primeiro `yield`. Nesse intervalo, o programa monta a interface e registra os eventos. O valor entregue é a API da aplicação. Daí em diante, quem usa a API chama seus métodos pelo nome. Ao desmontar, `destroy()` remove o componente e os listeners que o programa registrou. [Inicialização](src/js/main.js) · [Ciclo de vida](src/js/program.js)
 
-### 2. Leia a linha `const reduce = yield state` nos dois sentidos
-
-```js
-const reduce = yield state;
-state = reduce(state);
-```
-
-No primeiro `.next()`, o gerador pausa em `yield state` e entrega `{ expanded: false }`. Na chamada seguinte, `.next(reducer)` retoma essa mesma linha. O argumento vira o valor de `reduce`. O gerador aplica a função e chega ao próximo `yield`, que entrega o estado atualizado. No exemplo de terminal, acompanhe `false → true → false` em três chamadas. [Gerador de estado](src/js/state.js) · [Exemplo de terminal](examples/estado.js)
-
-### 3. Acompanhe o clique em “Mostrar regra”
+### Transicionar o estado de um componente
 
 ```js
-const next = this.#state.next(current => ({ ...current, expanded: !current.expanded })).value;
-this.#renderRule(next.expanded);
+export function* stateIterator(initial) {
+  let state = initial;
+  while (true) {
+    const reduce = yield state;
+    state = reduce(state);
+  }
+}
 ```
 
-Em `components.js`, o reducer cria um objeto novo e inverte `expanded`. O valor devolvido ajusta o texto do botão, `aria-expanded` e a visibilidade da regra. Cada instância do `HTMLElement` tem seu próprio iterador. [Componente](src/js/components.js)
+Cada componente com estado cria um iterador próprio e consome `.next().value` para obter o estado inicial. Na chamada seguinte, `.next(reducer)` envia uma função para o `yield` que estava pausado. O gerador chama essa função com o estado atual e devolve o resultado no próximo `yield`. Um reducer representa uma transição. Ele recebe o estado anterior e retorna um novo estado sem alterar o objeto recebido. O componente usa esse resultado para atualizar o DOM. [Gerador de estado](src/js/state.js) · [Uso em um HTMLElement](src/js/components.js)
 
-### 4. Acompanhe o clique em “Adicionar unidade”
+## Onde colocar o estado
 
-```js
-this.dispatchEvent(new CustomEvent(COUNTER_ADJUST, {
-  detail: { delta },
-  bubbles: true,
-}));
+- **No componente**, guarde valores ligados àquela instância, como a expansão de um painel ou o texto que a pessoa ainda está digitando. O `HTMLElement` transforma esse estado em elementos, textos e atributos HTML.
+- **No programa**, guarde os dados que precisam valer para a aplicação inteira, como registros, regras de validação e resultados de operações. Quando um componente precisa exibir esses dados, o programa entrega uma projeção com os campos necessários para aquela tela.
+- **No armazenamento escolhido pela aplicação**, guarde o que precisa sobreviver à recarga. O programa coordena a leitura e a gravação, de acordo com o contrato do projeto.
+
+A mesma interface pode combinar os dois tipos de estado. Um painel pode continuar aberto enquanto os registros que ele exibe mudam. O componente decide se o painel está aberto, e o programa decide quais registros mostrar. [Contrato do programa](PROGRAM.md) · [Skill frontend-program](SKILL.md)
+
+## Como os componentes pedem uma operação
+
+```text
+Pessoa → HTMLElement → CustomEvent → programa → dados para renderizar → HTMLElement
 ```
 
-O evento `counter:adjust` sobe até o nó de montagem. Em `program.js`, `handleAdjust` confere a origem e o valor de `delta` antes de chamar `adjust`. Com o total em cinco, adicionar mais uma unidade mantém o total e envia a mensagem “O máximo é 5.” à tela. Se a regra estiver aberta, continua aberta, pois `view.present()` atualiza o total e a mensagem sem alterar `expanded`. [Emissão do evento](src/js/components.js) · [Validação e regra do contador](src/js/program.js)
+Quando a pessoa pede uma operação da aplicação, o componente emite um `CustomEvent` com um nome e um `detail` que descrevem a intenção. Com `bubbles: true`, o evento chega ao nó de montagem. O programa confere a origem e o conteúdo, aplica a regra e devolve os dados ou a mensagem para o componente renderizar. Uma ação que só muda a interface pode seguir diretamente pelo iterador da instância. [Eventos emitidos](src/js/components.js) · [Recepção e validação](src/js/program.js)
 
-Para comparar os contratos tipados, comece pelo [ponto de entrada TypeScript Lite](src/main.ts). O [contrato do programa](PROGRAM.md) e a [skill portátil](SKILL.md) registram as responsabilidades dos módulos.
+## Exemplos executáveis
 
-Aqui, `.next()` é o método de um gerador JavaScript. A referência original é o Lumira. Nele, `src/program.ts` exporta uma fábrica comum e o gerador de montagem `programGenerator()` vive no laboratório. Estes exemplos definem `function* program()` no próprio módulo do programa para mostrar o ciclo de vida. [Fábrica do Lumira](https://github.com/icaroglauco-lab2/lumira-frontend-cognoscere/blob/2a7595f160fbe61f9ae296b2a867e1609ef333b3/src/program.ts#L23) · [Gerador de montagem](https://github.com/icaroglauco-lab2/lumira-frontend-cognoscere/blob/2a7595f160fbe61f9ae296b2a867e1609ef333b3/src/componenting-demo-lab.ts#L965)
+- [JavaScript · Versão principal](https://icaroglauco-lab2.github.io/frontend-program/)
+- [TypeScript Lite · Versão secundária com contratos tipados](https://icaroglauco-lab2.github.io/frontend-program/lite/)
+
+Execute os comandos na raiz do repositório com Node.js 22.18 ou superior.
+
+```sh
+npm ci
+npm run dev
+```
+
+O Vite serve JavaScript em `/` e TypeScript Lite em `/lite/`. Para acompanhar só o iterador de estado, execute `npm run example:state` ou `npm run example:state:lite`. Para conferir a compilação de produção, use `npm run build` e `npm run preview`.
+
+## Origem
+
+O Lumira usa o mesmo princípio de separar componentes, estado e regras. Nele, `src/program.ts` exporta uma fábrica comum e `programGenerator()` coordena a montagem no laboratório. As versões deste repositório colocam `function* program()` no módulo do programa para tornar esse ciclo visível. [Fábrica do Lumira](https://github.com/icaroglauco-lab2/lumira-frontend-cognoscere/blob/2a7595f160fbe61f9ae296b2a867e1609ef333b3/src/program.ts#L23) · [Gerador de montagem do Lumira](https://github.com/icaroglauco-lab2/lumira-frontend-cognoscere/blob/2a7595f160fbe61f9ae296b2a867e1609ef333b3/src/componenting-demo-lab.ts#L965)
