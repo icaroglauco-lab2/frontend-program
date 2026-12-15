@@ -4,6 +4,8 @@ Arquitetura de referência para frontends TypeScript com Web Components. O estad
 
 ## Experimente
 
+[Abra o contador interativo no GitHub Pages](https://icaroglauco-lab2.github.io/frontend-program/).
+
 Com Node.js 22.18 ou superior, na raiz do repositório:
 
 ```sh
