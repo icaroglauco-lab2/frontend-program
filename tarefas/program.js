@@ -1,3 +1,4 @@
+import { createTaskCollection } from './state.js';
 import { TASK_ADD, TASK_TOGGLE, TaskItem, TaskList } from './components.js';
 
 export function* program(mount) {
@@ -5,10 +6,11 @@ export function* program(mount) {
   if (!customElements.get('task-list')) customElements.define('task-list', TaskList);
 
   const view = document.createElement('task-list');
-  let tasks = [
+  const collection = createTaskCollection([
     { id: 'texto', title: 'Revisar texto', note: 'Confira o título e os links.', done: false },
     { id: 'pagina', title: 'Preparar página', note: 'Abra a página no celular.', done: false },
-  ];
+  ]);
+  let tasks = collection.next().value;
   let nextId = 1;
 
   function addTask(draft) {
@@ -17,14 +19,14 @@ export function* program(mount) {
     if (!title || title.length > 120 || typeof note !== 'string' || note.length > 300) return false;
 
     const task = { id: `tarefa-${nextId++}`, title, note: note.trim(), done: false };
-    tasks = [...tasks, task];
+    tasks = collection.next(current => [...current, task]).value;
     view.present(tasks);
     return true;
   }
 
   function toggleTask(id) {
     if (!tasks.some(task => task.id === id)) return;
-    tasks = tasks.map(task => task.id === id ? { ...task, done: !task.done } : task);
+    tasks = collection.next(current => current.map(task => task.id === id ? { ...task, done: !task.done } : task)).value;
     view.present(tasks);
   }
 

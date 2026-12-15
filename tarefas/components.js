@@ -1,11 +1,9 @@
-import { createComponentState } from './state.js';
-
 export const TASK_TOGGLE = 'task:toggle';
 export const TASK_ADD = 'task:add';
 
 export class TaskItem extends HTMLElement {
   #task;
-  #instructions = createComponentState(false);
+  #states = this.attachInternals().states;
   #title = document.createElement('h2');
   #status = document.createElement('p');
   #toggle = document.createElement('button');
@@ -14,9 +12,12 @@ export class TaskItem extends HTMLElement {
 
   constructor() {
     super();
-    this.#renderInstructions(this.#instructions.next().value);
+    this.#renderInstructions(false);
     this.#details.addEventListener('click', () => {
-      this.#renderInstructions(this.#instructions.next(open => !open).value);
+      const open = !this.#states.has('instructions-open');
+      if (open) this.#states.add('instructions-open');
+      else this.#states.delete('instructions-open');
+      this.#renderInstructions(open);
     });
     this.#toggle.addEventListener('click', () => {
       this.dispatchEvent(new CustomEvent(TASK_TOGGLE, {
@@ -30,8 +31,14 @@ export class TaskItem extends HTMLElement {
     this.append(this.#title, this.#status, this.#toggle, ' ', this.#details, this.#note);
   }
 
+  get done() {
+    return this.#states.has('done');
+  }
+
   present(task) {
     this.#task = task;
+    if (task.done) this.#states.add('done');
+    else this.#states.delete('done');
     this.#title.textContent = task.title;
     this.#status.textContent = task.done ? 'Concluída' : 'Pendente';
     this.#toggle.textContent = task.done ? 'Reabrir' : 'Concluir';
@@ -48,8 +55,7 @@ export class TaskItem extends HTMLElement {
 export class TaskList extends HTMLElement {
   #form = document.createElement('form');
   #formStatus = document.createElement('p');
-  #filter = createComponentState(false);
-  #pendingOnly = this.#filter.next().value;
+  #states = this.attachInternals().states;
   #filterButton = document.createElement('button');
   #rows = new Map();
 
@@ -72,8 +78,10 @@ export class TaskList extends HTMLElement {
     this.#filterButton.textContent = 'Só pendentes';
     this.#filterButton.setAttribute('aria-pressed', 'false');
     this.#filterButton.addEventListener('click', () => {
-      this.#pendingOnly = this.#filter.next(onlyPending => !onlyPending).value;
-      this.#filterButton.setAttribute('aria-pressed', String(this.#pendingOnly));
+      const pendingOnly = !this.#states.has('pending-only');
+      if (pendingOnly) this.#states.add('pending-only');
+      else this.#states.delete('pending-only');
+      this.#filterButton.setAttribute('aria-pressed', String(pendingOnly));
       this.#applyFilter();
     });
   }
@@ -93,11 +101,10 @@ export class TaskList extends HTMLElement {
     for (const task of tasks) {
       let entry = this.#rows.get(task.id);
       if (!entry) {
-        entry = { element: document.createElement('task-item'), done: task.done };
+        entry = { element: document.createElement('task-item') };
         this.#rows.set(task.id, entry);
         this.append(entry.element);
       }
-      entry.done = task.done;
       entry.element.present(task);
     }
     this.#applyFilter();
@@ -108,8 +115,8 @@ export class TaskList extends HTMLElement {
   }
 
   #applyFilter() {
-    for (const { element, done } of this.#rows.values()) {
-      const hide = this.#pendingOnly && done;
+    for (const { element } of this.#rows.values()) {
+      const hide = this.#states.has('pending-only') && element.done;
       if (hide && element.contains(document.activeElement)) this.#filterButton.focus();
       element.hidden = hide;
     }

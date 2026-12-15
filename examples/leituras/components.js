@@ -1,6 +1,20 @@
 export const BOOK_ADD = 'book:add';
 export const BOOK_TOGGLE = 'book:toggle';
 export const shelfTag = 'reading-shelf';
+export const bookTag = 'shelf-book';
+
+export class ShelfBook extends HTMLElement {
+  #states = this.attachInternals().states;
+
+  set read(value) {
+    if (value) this.#states.add('read');
+    else this.#states.delete('read');
+  }
+
+  get read() {
+    return this.#states.has('read');
+  }
+}
 
 export class ReadingShelf extends HTMLElement {
   #form = document.createElement('form');
@@ -8,11 +22,12 @@ export class ReadingShelf extends HTMLElement {
   #count = document.createElement('p');
   #status = document.createElement('p');
   #empty = document.createElement('p');
-  #filter = 'all';
+  #states = this.attachInternals().states;
   #initialized = false;
 
   constructor() {
     super();
+    this.#states.add('all');
   }
 
   connectedCallback() {
@@ -52,7 +67,8 @@ export class ReadingShelf extends HTMLElement {
       }));
     });
     this.querySelectorAll('[data-filter]').forEach(button => button.addEventListener('click', () => {
-      this.#filter = button.dataset.filter;
+      this.#states.clear();
+      this.#states.add(button.dataset.filter);
       this.querySelectorAll('[data-filter]').forEach(option => option.setAttribute('aria-pressed', String(option === button)));
       this.#applyFilter();
     }));
@@ -68,9 +84,10 @@ export class ReadingShelf extends HTMLElement {
   present(books) {
     this.#list.replaceChildren();
     for (const book of books) {
-      const entry = document.createElement('article');
-      entry.className = `book-entry ${book.read ? 'is-read' : ''}`;
-      entry.dataset.read = String(book.read);
+      const entry = document.createElement(bookTag);
+      entry.className = 'book-entry';
+      entry.setAttribute('role', 'article');
+      entry.read = book.read;
       const cover = document.createElement('div');
       cover.className = `book-cover cover-${book.cover}`;
       cover.setAttribute('aria-hidden', 'true');
@@ -104,9 +121,9 @@ export class ReadingShelf extends HTMLElement {
   #applyFilter() {
     let visible = 0;
     for (const entry of this.#list.children) {
-      const matches = this.#filter === 'all'
-        || (this.#filter === 'read' && entry.dataset.read === 'true')
-        || (this.#filter === 'unread' && entry.dataset.read === 'false');
+      const matches = this.#states.has('all')
+        || (this.#states.has('read') && entry.read)
+        || (this.#states.has('unread') && !entry.read);
       entry.hidden = !matches;
       if (matches) visible++;
     }

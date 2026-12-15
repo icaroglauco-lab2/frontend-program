@@ -4,6 +4,8 @@ Frontend Program é um padrão para montar aplicações JavaScript com Web Compo
 
 ## Tutorial · Crie uma aplicação do zero
 
+Para entender por que a estrutura separa interface, operações e montagem, leia [Motivação e filosofia da arquitetura](ARQUITETURA.md).
+
 - [Testar a lista de tarefas no GitHub Pages](https://icaroglauco-lab2.github.io/frontend-program/tarefas/)
 - [Ver o código completo da lista de tarefas](tarefas/)
 
@@ -16,10 +18,10 @@ index.html → main.js → program.js → TaskList → TaskItem
                            ↑           │
                            └─ eventos ─┘
 
-components.js importa state.js para o filtro da lista e as instruções de cada linha.
+program.js importa state.js para atualizar a coleção de tarefas.
 ```
 
-Compare duas ações antes de escrever o código. “Só pendentes” muda o que a lista exibe, então o fluxo fica em `components.js` e usa `createComponentState()` de `state.js`. “Adicionar tarefa” altera os dados da aplicação, então o pedido sai do formulário como evento e passa por `program.js` antes de voltar para a tela.
+Compare duas ações antes de escrever o código. “Só pendentes” muda o que a lista exibe, então o fluxo fica em `components.js` e usa o estado nativo de `TaskList`. “Adicionar tarefa” altera os dados da aplicação, então o pedido sai do formulário como evento e passa por `program.js` antes de voltar para a tela.
 
 Crie uma pasta vazia chamada `tarefas`. Adicione os cinco arquivos abaixo. Os módulos usam JavaScript nativo no navegador.
 
@@ -47,45 +49,22 @@ Comece pelo título e por um `<div id="app"></div>` vazio dentro de `<main>`. Ab
 
 O **DOM** é a estrutura de elementos que o navegador cria a partir desse HTML. No passo 5, `document.getElementById('app')` encontra o elemento escrito aqui. O atributo `type="module"` permite que `main.js` importe funções de outros arquivos.
 
-### 2. Crie o estado de interação — `state.js`
+### 2. Guarde a coleção no programa — `state.js`
 
-Antes de ligar o filtro à tela, construa a pequena máquina que guarda seu valor. Ela começa em `false` porque “Só pendentes” está desligado. O nome `createComponentState` diz para que a função serve nesta aplicação: criar estado de interação de um componente. O nome do mecanismo é outro: `function*` declara um **gerador**; quando chamado, ele devolve um **iterador**, que controla a execução pausada desse gerador.
+Adicionar ou concluir uma tarefa altera a coleção usada pelo programa. Vamos dar a essa coleção um iterador que entrega os dados atuais e recebe uma função para calcular os próximos.
 
-**Entregue o primeiro valor.** Comece com a versão mínima. Chamar `createComponentState(false)` ainda não executa `yield`: o gerador só começa quando alguém chama `.next()`. Essa primeira chamada avança até `yield initial`, pausa ali e devolve um objeto. Seu `.value` contém `false`; `.done` é `false`, pois o gerador não terminou.
+Comece com uma pausa. `function*` declara uma função geradora. Chamá-la cria um iterador. O corpo só começa a rodar no primeiro `.next()`, que avança até `yield` e entrega o valor em `.value`.
 
 ```js
-export function* createComponentState(initial) {
+export function* createTaskCollection(initial) {
   yield initial;
 }
 ```
 
-Veja cada papel isolado, sem depender ainda do componente:
+Para aceitar mudanças sucessivas, guarde a coleção em `state` e coloque a pausa dentro de um laço. Quando o programa chama `.next(reduce)`, a execução retoma no mesmo `yield`. O argumento vira o valor de `reduce`. A função calcula a próxima coleção, e a volta seguinte do laço a entrega. Este é o arquivo completo.
 
 ```js
-const filterState = createComponentState(false); // cria o iterador; o corpo ainda não rodou
-const firstResult = filterState.next();           // roda até yield e pausa
-console.log(firstResult.value);                   // false: filtro desligado
-console.log(firstResult.done);                    // false: ainda há execução após a pausa
-```
-
-`export` torna a função disponível para outros módulos. `initial` é o parâmetro que recebe o argumento `false`. `yield` entrega um valor e suspende a execução naquele ponto; por isso a chamada seguinte pode continuar dali.
-
-**Receba uma mudança.** Agora o gerador precisa receber uma regra para calcular o próximo valor. Em um gerador, o argumento de `.next(regra)` aparece como resultado da expressão `yield` onde a execução estava pausada. Por isso, a chamada seguinte retoma a função, atribui a regra a `reduce`, calcula o novo valor e o entrega em outro `yield`.
-
-```js
-export function* createComponentState(initial) {
-  let state = initial;
-  const reduce = yield state;
-  yield reduce(state);
-}
-```
-
-`let state` cria um nome cujo valor pode mudar. `const reduce` guarda a função recebida ao retomar o primeiro `yield`. `reduce(state)` chama essa função com o valor atual. A variável `state` fica entre as pausas: é assim que o iterador lembra o valor anterior.
-
-**Repita o ciclo.** Um filtro pode ser clicado muitas vezes. O laço mantém o gerador disponível: cada volta entrega o estado atual e espera pela próxima função de transição. A atribuição `state = reduce(state)` guarda o resultado para o ciclo seguinte. Este é o arquivo completo de `state.js`.
-
-```js
-export function* createComponentState(initial) {
+export function* createTaskCollection(initial) {
   let state = initial;
   while (true) {
     const reduce = yield state;
@@ -94,16 +73,13 @@ export function* createComponentState(initial) {
 }
 ```
 
-Agora acompanhe a conversa entre o chamador e o gerador. A cada clique, `.next()` retoma o ponto de pausa, passa uma função que inverte o booleano e recebe de volta o novo valor em `.value`.
-
 ```js
-const filterState = createComponentState(false);
-filterState.next().value;                              // false: filtro desligado
-filterState.next(onlyPending => !onlyPending).value; // true: mostrar só pendentes
-filterState.next(onlyPending => !onlyPending).value; // false: mostrar todas
+const collection = createTaskCollection([]);
+collection.next().value; // []
+collection.next(tasks => [...tasks, { id: '1', title: 'Revisar texto', done: false }]).value;
 ```
 
-A expressão `onlyPending => !onlyPending` é uma **função de seta**: recebe o valor atual e devolve o oposto. Como recebe um estado e calcula o seguinte, ela atua como **reducer**. O componente guarda esse iterador e decide quando redesenhar a tela com o valor recebido. [Implementação JavaScript](src/js/state.js) · [Implementação TypeScript Lite](src/state.ts)
+A função de seta recebe a lista atual e devolve uma nova. Por isso, ela é chamada de **reducer**. O programa usa o resultado para atualizar a tela. A coleção guarda se a tarefa foi concluída. A decisão de mostrar só pendentes pertence ao elemento e será guardada separadamente no próximo passo.
 
 ### 3. Monte os elementos — `components.js`
 
@@ -129,14 +105,29 @@ export class TaskItem extends HTMLElement {
 this.#status.textContent = task.done ? 'Concluída' : 'Pendente';
 ```
 
-Acrescente os botões. “Ver instruções” usa o iterador do passo 2 para abrir e fechar o texto da linha. “Concluir” emite `task:toggle` com o ID da tarefa. No passo 4, o programa recebe esse pedido.
+Acrescente os botões. “Ver instruções” abre e fecha o texto em uma só linha. O elemento guarda essa escolha em `this.attachInternals().states`, um conjunto de nomes de estado oferecido pelo navegador. “Concluir” emite `task:toggle` com o ID da tarefa. No passo 4, o programa recebe esse pedido.
 
-**Depois, a lista.** Crie `TaskList` e guarde cada linha num `Map`. Um mapa associa uma chave a um valor. Aqui, a chave é o ID da tarefa e o valor contém o elemento já criado.
+Quando `present(task)` recebe uma tarefa, ele projeta a conclusão no estado nativo da linha. `add()` marca o estado, `delete()` desmarca e `has()` consulta. O componente usa o mesmo conjunto para guardar se as instruções estão abertas.
+
+```js
+#states = this.attachInternals().states;
+
+get done() {
+  return this.#states.has('done');
+}
+
+present(task) {
+  if (task.done) this.#states.add('done');
+  else this.#states.delete('done');
+}
+```
+
+**Depois, a lista.** Crie `TaskList` e guarde cada linha num `Map`. Um mapa associa uma chave a um valor. Aqui, a chave é o ID da tarefa e o valor contém o elemento já criado. A lista guarda o filtro no seu próprio conjunto de estados nativos. Quando `pending-only` está ativo, consulta `element.done` para decidir quais linhas ocultar.
 
 ```js
 let entry = this.#rows.get(task.id);
 if (!entry) {
-  entry = { element: document.createElement('task-item'), done: task.done };
+  entry = { element: document.createElement('task-item') };
   this.#rows.set(task.id, entry);
   this.append(entry.element);
 }
@@ -161,14 +152,12 @@ Acrescente `reportAdd()` para mostrar a confirmação ou o erro e limpar o formu
 <summary>Ver components.js completo</summary>
 
 ```js
-import { createComponentState } from './state.js';
-
 export const TASK_TOGGLE = 'task:toggle';
 export const TASK_ADD = 'task:add';
 
 export class TaskItem extends HTMLElement {
   #task;
-  #instructions = createComponentState(false);
+  #states = this.attachInternals().states;
   #title = document.createElement('h2');
   #status = document.createElement('p');
   #toggle = document.createElement('button');
@@ -177,9 +166,12 @@ export class TaskItem extends HTMLElement {
 
   constructor() {
     super();
-    this.#renderInstructions(this.#instructions.next().value);
+    this.#renderInstructions(false);
     this.#details.addEventListener('click', () => {
-      this.#renderInstructions(this.#instructions.next(open => !open).value);
+      const open = !this.#states.has('instructions-open');
+      if (open) this.#states.add('instructions-open');
+      else this.#states.delete('instructions-open');
+      this.#renderInstructions(open);
     });
     this.#toggle.addEventListener('click', () => {
       this.dispatchEvent(new CustomEvent(TASK_TOGGLE, {
@@ -193,8 +185,14 @@ export class TaskItem extends HTMLElement {
     this.append(this.#title, this.#status, this.#toggle, ' ', this.#details, this.#note);
   }
 
+  get done() {
+    return this.#states.has('done');
+  }
+
   present(task) {
     this.#task = task;
+    if (task.done) this.#states.add('done');
+    else this.#states.delete('done');
     this.#title.textContent = task.title;
     this.#status.textContent = task.done ? 'Concluída' : 'Pendente';
     this.#toggle.textContent = task.done ? 'Reabrir' : 'Concluir';
@@ -211,8 +209,7 @@ export class TaskItem extends HTMLElement {
 export class TaskList extends HTMLElement {
   #form = document.createElement('form');
   #formStatus = document.createElement('p');
-  #filter = createComponentState(false);
-  #pendingOnly = this.#filter.next().value;
+  #states = this.attachInternals().states;
   #filterButton = document.createElement('button');
   #rows = new Map();
 
@@ -235,8 +232,10 @@ export class TaskList extends HTMLElement {
     this.#filterButton.textContent = 'Só pendentes';
     this.#filterButton.setAttribute('aria-pressed', 'false');
     this.#filterButton.addEventListener('click', () => {
-      this.#pendingOnly = this.#filter.next(onlyPending => !onlyPending).value;
-      this.#filterButton.setAttribute('aria-pressed', String(this.#pendingOnly));
+      const pendingOnly = !this.#states.has('pending-only');
+      if (pendingOnly) this.#states.add('pending-only');
+      else this.#states.delete('pending-only');
+      this.#filterButton.setAttribute('aria-pressed', String(pendingOnly));
       this.#applyFilter();
     });
   }
@@ -256,11 +255,10 @@ export class TaskList extends HTMLElement {
     for (const task of tasks) {
       let entry = this.#rows.get(task.id);
       if (!entry) {
-        entry = { element: document.createElement('task-item'), done: task.done };
+        entry = { element: document.createElement('task-item') };
         this.#rows.set(task.id, entry);
         this.append(entry.element);
       }
-      entry.done = task.done;
       entry.element.present(task);
     }
     this.#applyFilter();
@@ -271,8 +269,8 @@ export class TaskList extends HTMLElement {
   }
 
   #applyFilter() {
-    for (const { element, done } of this.#rows.values()) {
-      const hide = this.#pendingOnly && done;
+    for (const { element } of this.#rows.values()) {
+      const hide = this.#states.has('pending-only') && element.done;
       if (hide && element.contains(document.activeElement)) this.#filterButton.focus();
       element.hidden = hide;
     }
@@ -320,6 +318,7 @@ Monte a lista em `mount` e use `yield` para disponibilizar as operações. Inclu
 <summary>Ver program.js completo</summary>
 
 ```js
+import { createTaskCollection } from './state.js';
 import { TASK_ADD, TASK_TOGGLE, TaskItem, TaskList } from './components.js';
 
 export function* program(mount) {
@@ -327,10 +326,11 @@ export function* program(mount) {
   if (!customElements.get('task-list')) customElements.define('task-list', TaskList);
 
   const view = document.createElement('task-list');
-  let tasks = [
+  const collection = createTaskCollection([
     { id: 'texto', title: 'Revisar texto', note: 'Confira o título e os links.', done: false },
     { id: 'pagina', title: 'Preparar página', note: 'Abra a página no celular.', done: false },
-  ];
+  ]);
+  let tasks = collection.next().value;
   let nextId = 1;
 
   function addTask(draft) {
@@ -339,14 +339,14 @@ export function* program(mount) {
     if (!title || title.length > 120 || typeof note !== 'string' || note.length > 300) return false;
 
     const task = { id: `tarefa-${nextId++}`, title, note: note.trim(), done: false };
-    tasks = [...tasks, task];
+    tasks = collection.next(current => [...current, task]).value;
     view.present(tasks);
     return true;
   }
 
   function toggleTask(id) {
     if (!tasks.some(task => task.id === id)) return;
-    tasks = tasks.map(task => task.id === id ? { ...task, done: !task.done } : task);
+    tasks = collection.next(current => current.map(task => task.id === id ? { ...task, done: !task.done } : task)).value;
     view.present(tasks);
   }
 
