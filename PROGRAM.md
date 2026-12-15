@@ -24,7 +24,7 @@ O grupo e o painel usam iteradores independentes, inicializados no construtor co
 
 ## Ciclo de vida e API
 
-A chamada a `program(mount)` cria um iterador. O primeiro `.next()` monta o elemento e entrega um objeto de API congelado. `adjust(delta)` aplica a regra, `snapshot()` devolve uma leitura do total e `destroy()` remove o listener e desmonta o elemento. Uma montagem ativa impede iniciar outro programa no mesmo nó. `destroy()` pode ser chamado mais de uma vez.
+A chamada a `program(mount)` cria um iterador. No primeiro `.next()`, o programa registra os elementos diretamente com `customElements.define()`, monta o contador e entrega um objeto de API congelado. `adjust(delta)` aplica a regra, `snapshot()` devolve uma leitura do total e `destroy()` remove o listener e desmonta o elemento. Uma montagem ativa impede iniciar outro programa no mesmo nó. `destroy()` pode ser chamado mais de uma vez.
 
 ## Verificação
 

@@ -7,7 +7,7 @@ description: "Implemente frontends JavaScript ou TypeScript com Web Components, 
 
 Leia o contrato de arquitetura do projeto, o ponto de entrada e os módulos existentes. Use [PROGRAM.md](PROGRAM.md) como exemplo de contrato para uma nova aplicação.
 
-- No módulo `program`, concentre estado global da aplicação, composição, políticas, validação, armazenamento e ciclo de vida. Valide a origem e o conteúdo dos eventos conforme o domínio. Exponha operações nomeadas e projeções para as views.
+- No módulo `program`, concentre estado global da aplicação, composição, políticas, validação, armazenamento e ciclo de vida. Importe as classes de componentes e registre os elementos diretamente na inicialização, antes de montá-los. Valide a origem e o conteúdo dos eventos conforme o domínio. Exponha operações nomeadas e projeções para as views.
 - No módulo `components`, mantenha o estado visual de alto nível no grupo que ele coordena. Use esse escopo para sincronizar interações entre elementos ou componentes daquela área.
 - Cada `HTMLElement` administra o estado específico de sua instância. Use iteradores separados para o grupo e para as instâncias com estado próprio. Inicialize com `.next()` e aplique reducers imutáveis por `.next(reducer)`.
 - No módulo `main`, carregue estilos e monte o programa uma vez. Se o contrato usa um gerador de ciclo de vida, inicialize a API no primeiro `yield` e consuma esse valor apenas uma vez.

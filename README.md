@@ -56,7 +56,7 @@ import { stateIterator } from './state.js';
 
 export const TASK_TOGGLE = 'task:toggle';
 
-class TaskItem extends HTMLElement {
+export class TaskItem extends HTMLElement {
   #task;
   #instructions = stateIterator(false);
   #title = document.createElement('h2');
@@ -98,7 +98,7 @@ class TaskItem extends HTMLElement {
   }
 }
 
-class TaskList extends HTMLElement {
+export class TaskList extends HTMLElement {
   #filter = stateIterator(false);
   #pendingOnly = this.#filter.next().value;
   #filterButton = document.createElement('button');
@@ -145,22 +145,19 @@ class TaskList extends HTMLElement {
     }
   }
 }
-
-export function registerTaskElements() {
-  if (!customElements.get('task-item')) customElements.define('task-item', TaskItem);
-  if (!customElements.get('task-list')) customElements.define('task-list', TaskList);
-}
 ```
 
 ### 4. Ligue os eventos às operações — `program.js`
 
-O programa começa com duas tarefas em memória. Quando chega `task:toggle`, o programa confere se o evento veio da linha correspondente. A mesma operação `toggleTask` atende esse evento e fica disponível na API. Ela atualiza a tarefa e envia a lista resultante para `present()`.
+O programa registra os elementos com `customElements.define()` antes de montar a lista. Ele começa com duas tarefas em memória. Quando chega `task:toggle`, confere se o evento veio da linha correspondente. A operação `toggleTask` atende o evento, atualiza a tarefa e envia a lista resultante para `present()`. A mesma operação fica disponível na API.
 
 ```js
-import { TASK_TOGGLE, registerTaskElements } from './components.js';
+import { TASK_TOGGLE, TaskItem, TaskList } from './components.js';
 
 export function* program(mount) {
-  registerTaskElements();
+  if (!customElements.get('task-item')) customElements.define('task-item', TaskItem);
+  if (!customElements.get('task-list')) customElements.define('task-list', TaskList);
+
   const view = document.createElement('task-list');
   let tasks = [
     { id: 'texto', title: 'Revisar texto', note: 'Confira o título e os links.', done: false },

@@ -2,7 +2,7 @@ import { stateIterator } from './state.js';
 
 export const TASK_TOGGLE = 'task:toggle';
 
-class TaskItem extends HTMLElement {
+export class TaskItem extends HTMLElement {
   #task;
   #instructions = stateIterator(false);
   #title = document.createElement('h2');
@@ -44,7 +44,7 @@ class TaskItem extends HTMLElement {
   }
 }
 
-class TaskList extends HTMLElement {
+export class TaskList extends HTMLElement {
   #filter = stateIterator(false);
   #pendingOnly = this.#filter.next().value;
   #filterButton = document.createElement('button');
@@ -90,9 +90,4 @@ class TaskList extends HTMLElement {
       element.hidden = hide;
     }
   }
-}
-
-export function registerTaskElements() {
-  if (!customElements.get('task-item')) customElements.define('task-item', TaskItem);
-  if (!customElements.get('task-list')) customElements.define('task-list', TaskList);
 }

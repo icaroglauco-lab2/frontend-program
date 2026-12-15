@@ -1,7 +1,9 @@
-import { TASK_TOGGLE, registerTaskElements } from './components.js';
+import { TASK_TOGGLE, TaskItem, TaskList } from './components.js';
 
 export function* program(mount) {
-  registerTaskElements();
+  if (!customElements.get('task-item')) customElements.define('task-item', TaskItem);
+  if (!customElements.get('task-list')) customElements.define('task-list', TaskList);
+
   const view = document.createElement('task-list');
   let tasks = [
     { id: 'texto', title: 'Revisar texto', note: 'Confira o título e os links.', done: false },

@@ -10,9 +10,9 @@ declare global {
   }
 }
 
-const ruleTag = 'program-counter-rule';
+export const ruleTag = 'program-counter-rule';
 
-class CounterRuleElement extends HTMLElement {
+export class CounterRuleElement extends HTMLElement {
   readonly #state = stateIterator<Readonly<{ detailsExpanded: boolean }>>({
     detailsExpanded: false,
   });
@@ -124,8 +124,3 @@ export class CounterElement extends HTMLElement {
 }
 
 export const counterTag = 'program-counter';
-
-export function registerCounterElements(): void {
-  if (!customElements.get(ruleTag)) customElements.define(ruleTag, CounterRuleElement);
-  if (!customElements.get(counterTag)) customElements.define(counterTag, CounterElement);
-}

@@ -3,9 +3,9 @@ import { stateIterator } from './state.js';
 export const COUNTER_ADJUST = 'counter:adjust';
 let nextRuleId = 0;
 
-const ruleTag = 'program-counter-rule';
+export const ruleTag = 'program-counter-rule';
 
-class CounterRuleElement extends HTMLElement {
+export class CounterRuleElement extends HTMLElement {
   #state = stateIterator({
     detailsExpanded: false,
   });
@@ -117,8 +117,3 @@ export class CounterElement extends HTMLElement {
 }
 
 export const counterTag = 'program-counter';
-
-export function registerCounterElements() {
-  if (!customElements.get(ruleTag)) customElements.define(ruleTag, CounterRuleElement);
-  if (!customElements.get(counterTag)) customElements.define(counterTag, CounterElement);
-}
