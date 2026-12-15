@@ -18,11 +18,12 @@ export class ShelfBook extends HTMLElement {
 }
 
 export class ReadingShelf extends HTMLElement {
-  #form = document.createElement('form');
-  #list = document.createElement('div');
-  #count = document.createElement('p');
-  #status = document.createElement('p');
-  #empty = document.createElement('p');
+  #form;
+  #list;
+  #rows = new Map();
+  #count;
+  #status;
+  #empty;
   #states = this.attachInternals().states;
   #initialized = false;
 
@@ -35,30 +36,10 @@ export class ReadingShelf extends HTMLElement {
     if (this.#initialized) return;
     this.#initialized = true;
     this.classList.add('reading-shelf');
-    this.innerHTML = `
-      <header class="masthead">
-        <a class="wordmark" href="../../">FP<span> /</span> EXEMPLOS</a>
-        <span class="issue">LEITURAS · 001</span>
-      </header>
-      <section class="intro" aria-labelledby="page-title">
-        <div><p class="eyebrow">SUA PRÓXIMA PÁGINA</p><h1 id="page-title">Uma estante<br>em movimento.</h1></div>
-        <p class="intro-note">Guarde os livros que chamaram sua atenção. Quando terminar, marque a leitura e abra espaço para o próximo.</p>
-      </section>
-      <section class="shelf-layout" aria-label="Estante de leitura">
-        <aside class="add-panel"><p class="eyebrow">ADICIONAR À ESTANTE</p><h2>Um título novo</h2><div class="form-slot"></div><p class="form-note">Seus livros ficam nesta página enquanto ela estiver aberta.</p></aside>
-        <div class="collection"><div class="collection-head"><div><p class="eyebrow">CATÁLOGO PESSOAL</p><h2>Na sua lista</h2></div><p class="book-count"></p></div><nav class="filters" aria-label="Filtrar livros"><button type="button" data-filter="all" aria-pressed="true">Todos</button><button type="button" data-filter="unread" aria-pressed="false">Quero ler</button><button type="button" data-filter="read" aria-pressed="false">Lidos</button></nav><div class="book-list"></div><p class="empty-state" hidden></p><p class="shelf-status" role="status"></p></div>
-      </section>
-      <footer class="colophon"><span>UM EXEMPLO DE APLICAÇÃO</span><a href="https://github.com/icaroglauco-lab2/frontend-program/tree/main/examples/leituras">VER CÓDIGO ↗</a></footer>
-    `;
-    this.#form.innerHTML = `
-      <label>Título<input name="title" autocomplete="off" maxlength="100" required placeholder="O nome do livro"></label>
-      <label>Autoria<input name="author" autocomplete="off" maxlength="80" required placeholder="Quem escreveu"></label>
-      <button class="add-button" type="submit">Adicionar livro <span aria-hidden="true">↗</span></button>
-    `;
-    this.#list.className = 'book-list';
+    this.append(document.querySelector('#reading-shelf-template').content.cloneNode(true));
+    this.#form = this.querySelector('form');
     this.#count = this.querySelector('.book-count');
     this.#status = this.querySelector('.shelf-status');
-    this.querySelector('.form-slot').append(this.#form);
     this.#form.addEventListener('submit', event => {
       event.preventDefault();
       const data = new FormData(this.#form);
@@ -83,32 +64,58 @@ export class ReadingShelf extends HTMLElement {
   }
 
   present(books) {
-    this.#list.replaceChildren();
+    const activeIds = new Set(books.map(book => book.id));
+    for (const [id, row] of this.#rows) {
+      if (activeIds.has(id)) continue;
+      row.entry.remove();
+      this.#rows.delete(id);
+    }
+
+    let cursor = this.#list.firstElementChild;
     for (const book of books) {
-      const entry = document.createElement(bookTag);
-      entry.className = 'book-entry';
-      entry.setAttribute('role', 'article');
-      entry.read = book.read;
-      const content = bookTemplate.content.cloneNode(true);
-      content.querySelector('.book-cover').classList.add(`cover-${book.cover}`);
-      const title = content.querySelector('h3');
-      title.textContent = book.title;
-      const author = content.querySelector('.book-info p');
-      author.textContent = book.author;
-      const action = content.querySelector('.book-action');
-      action.textContent = book.read ? 'Marcar como não lido' : 'Marcar como lido';
-      action.setAttribute('aria-pressed', String(book.read));
-      action.addEventListener('click', () => this.dispatchEvent(new CustomEvent(BOOK_TOGGLE, {
-        bubbles: true,
-        detail: { id: book.id },
-      })));
-      const badge = content.querySelector('.book-badge');
-      badge.textContent = book.read ? 'LIDO' : 'QUERO LER';
-      entry.append(content);
-      this.#list.append(entry);
+      let row = this.#rows.get(book.id);
+      if (!row) {
+        row = this.#createRow(book.id);
+        this.#rows.set(book.id, row);
+      }
+
+      if (row.book !== book) {
+        row.entry.read = book.read;
+        row.cover.className = `book-cover cover-${book.cover}`;
+        row.title.textContent = book.title;
+        row.author.textContent = book.author;
+        row.action.textContent = book.read ? 'Marcar como não lido' : 'Marcar como lido';
+        row.action.setAttribute('aria-pressed', String(book.read));
+        row.badge.textContent = book.read ? 'LIDO' : 'QUERO LER';
+        row.book = book;
+      }
+
+      if (row.entry !== cursor) this.#list.insertBefore(row.entry, cursor);
+      cursor = row.entry.nextElementSibling;
     }
     this.#count.textContent = `${books.length} ${books.length === 1 ? 'livro' : 'livros'}`;
     this.#applyFilter();
+  }
+
+  #createRow(id) {
+    const entry = document.createElement(bookTag);
+    entry.className = 'book-entry';
+    entry.setAttribute('role', 'article');
+    const content = bookTemplate.content.cloneNode(true);
+    const row = {
+      entry,
+      cover: content.querySelector('.book-cover'),
+      title: content.querySelector('h3'),
+      author: content.querySelector('.book-info p'),
+      action: content.querySelector('.book-action'),
+      badge: content.querySelector('.book-badge'),
+    };
+    row.action.addEventListener('click', () => this.dispatchEvent(new CustomEvent(BOOK_TOGGLE, {
+      bubbles: true,
+      detail: { id },
+    })));
+    entry.append(content);
+    return row;
   }
 
   #applyFilter() {
@@ -117,6 +124,9 @@ export class ReadingShelf extends HTMLElement {
       const matches = this.#states.has('all')
         || (this.#states.has('read') && entry.read)
         || (this.#states.has('unread') && !entry.read);
+      if (!matches && entry.contains(document.activeElement)) {
+        this.querySelector('[data-filter][aria-pressed="true"]').focus();
+      }
       entry.hidden = !matches;
       if (matches) visible++;
     }
