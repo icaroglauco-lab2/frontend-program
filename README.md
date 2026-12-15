@@ -11,7 +11,7 @@ Crie uma pasta vazia chamada `tarefas`. Adicione os cinco arquivos abaixo. Os m�
 
 ### 1. Crie a página — `index.html`
 
-O elemento `#app` recebe a aplicação. O navegador carrega `main.js` como módulo para que ele possa importar o restante do código.
+Comece pelo título e por um `<div id="app"></div>` vazio dentro de `<main>`. Abra a página para conferir o título. Depois, acrescente o `<script type="module">` no final do corpo. Ele liga a página ao `main.js`, que você completa no passo 5.
 
 ```html
 <!doctype html>
@@ -33,7 +33,23 @@ O elemento `#app` recebe a aplicação. O navegador carrega `main.js` como módu
 
 ### 2. Escreva o iterador — `state.js`
 
-Imagine o filtro “Só pendentes”. Ele começa desligado e muda a cada clique. O iterador guarda esse valor. Quem o usa pode ler o valor atual ou enviar uma função para mudá-lo.
+**Entregue o primeiro valor.** O filtro “Só pendentes” começa desligado. Na primeira versão de `state.js`, `function*` cria um gerador e `yield` entrega esse valor ao primeiro `.next().value`.
+
+```js
+export function* stateIterator(initial) {
+  yield initial;
+}
+```
+
+**Receba uma mudança.** Substitua `yield initial` pelas três linhas abaixo. A primeira chamada ainda entrega o valor inicial e pausa no primeiro `yield`. A segunda, `.next(open => !open)`, retoma a função e entrega o argumento na variável `reduce`. A última linha publica o resultado da mudança.
+
+```js
+let state = initial;
+const reduce = yield state;
+yield reduce(state);
+```
+
+**Repita o ciclo.** Para aceitar o terceiro clique e os próximos, mantenha `state` fora do laço e repita a pausa e a transição em `while (true)`. Este é o arquivo completo de `state.js`.
 
 ```js
 export function* stateIterator(initial) {
@@ -45,10 +61,7 @@ export function* stateIterator(initial) {
 }
 ```
 
-- **`function* stateIterator(initial)`** define um gerador. Ao chamar `stateIterator(false)`, você recebe um iterador pronto para começar com `false`.
-- **`let state = initial`** guarda o valor atual entre uma chamada e outra. **`while (true)`** repete o ciclo sempre que o iterador avança, com uma pausa em cada `yield`.
-- **`const reduce = yield state`** faz duas coisas em momentos diferentes. Primeiro, `yield state` entrega o valor atual e pausa a função. Na chamada seguinte, o argumento passado a `.next(...)` chega à variável `reduce`.
-- **`state = reduce(state)`** aplica a função recebida ao valor atual. Na próxima volta do laço, o `yield` entrega o valor atualizado.
+No trecho a seguir, acompanhe o valor do filtro a cada chamada.
 
 ```js
 const filter = stateIterator(false);
@@ -61,11 +74,30 @@ A função `open => !open` é o reducer neste exemplo. Ela descreve a mudança. 
 
 ### 3. Monte os elementos — `components.js`
 
-`TaskItem` renderiza uma tarefa. Clicar em “Ver instruções” alterna o texto daquela linha. Clicar em “Concluir” emite `task:toggle` com o ID da tarefa para que o programa decida o que mudar.
+**Primeiro, uma linha de tarefa.** Crie `TaskItem` estendendo `HTMLElement`. Adicione os elementos de título, situação e instruções. Em `connectedCallback()`, insira-os no DOM. Em `present(task)`, use os dados recebidos para preencher a linha.
 
-`TaskList` compõe as linhas. O botão “Só pendentes” aplica o filtro aos elementos já montados. `present()` reaproveita cada elemento pelo ID. Assim, ocultar uma linha e mostrá-la novamente preserva as instruções que o visitante abriu.
+```js
+this.#title.textContent = task.title;
+this.#status.textContent = task.done ? 'Concluída' : 'Pendente';
+```
 
-O formulário também fica em `TaskList`. Ao enviar, `preventDefault()` mantém a página aberta e `FormData` coleta o título e as instruções. O componente emite `task:add` com esses valores em `detail`. Quando o programa chama `reportAdd()`, o componente exibe a confirmação ou o erro. O formulário só é limpo quando a tarefa entra na lista.
+Acrescente os botões. “Ver instruções” usa o iterador do passo 2 para abrir e fechar o texto da linha. “Concluir” emite `task:toggle` com o ID da tarefa. No passo 4, o programa recebe esse pedido.
+
+**Depois, a lista.** Crie `TaskList` e guarde cada linha num `Map` pelo ID. Em `present(tasks)`, crie um `task-item` para cada ID novo e atualize os elementos que já existem. Ligue “Só pendentes” ao iterador. O filtro usa `element.hidden` para ocultar uma linha, então as instruções que ela tinha abertas continuam abertas quando ela volta.
+
+**Por fim, o formulário.** Em `TaskList`, crie o formulário com os campos `title` e `note`. No evento `submit`, use `preventDefault()` para manter a página aberta e `FormData` para ler os campos. Envie os valores ao programa em `detail`.
+
+```js
+this.dispatchEvent(new CustomEvent(TASK_ADD, {
+  bubbles: true,
+  detail: { title: data.get('title'), note: data.get('note') },
+}));
+```
+
+Acrescente `reportAdd()` para mostrar a confirmação ou o erro e limpar o formulário após uma inclusão bem-sucedida. Confira onde cada trecho entra no arquivo completo.
+
+<details>
+<summary>Ver components.js completo</summary>
 
 ```js
 import { stateIterator } from './state.js';
@@ -187,11 +219,27 @@ export class TaskList extends HTMLElement {
 }
 ```
 
+</details>
+
 ### 4. Ligue os eventos às operações — `program.js`
 
-O programa registra os elementos com `customElements.define()` antes de montar a lista. Depois, conecta os eventos às operações `addTask()` e `toggleTask()`, também disponíveis na API.
+**Prepare a montagem.** Importe as classes e as constantes dos eventos. Dentro de `function* program(mount)`, registre os elementos com `customElements.define()`. Em seguida, crie a lista e as duas tarefas iniciais.
 
-Ao receber `task:add`, `onAdd()` confere a origem do evento e passa `event.detail` para `addTask()`. A operação valida o título, gera um ID, acrescenta a tarefa como pendente e chama `view.present(tasks)`. O componente reaproveita as linhas existentes e cria uma para o ID novo. Ao receber `task:toggle`, o programa valida a linha que enviou o evento e atualiza a tarefa correspondente.
+**Implemente as operações.** Em `addTask()`, valide o título, crie o ID, acrescente a tarefa como pendente e chame `view.present(tasks)`. Em `toggleTask()`, localize a tarefa pelo ID, inverta `done` e reapresente a lista.
+
+**Conecte os eventos.** Registre `onAdd` e `onToggle` na lista. Ao receber `task:add`, `onAdd` confere a origem do evento, passa `event.detail` para `addTask()` e entrega o resultado ao formulário.
+
+```js
+function onAdd(event) {
+  if (!(event instanceof CustomEvent) || event.target !== view) return;
+  view.reportAdd(addTask(event.detail));
+}
+```
+
+Monte a lista em `mount` e use `yield` para disponibilizar as operações. Inclua `destroy()` para remover os listeners e desmontar a lista.
+
+<details>
+<summary>Ver program.js completo</summary>
 
 ```js
 import { TASK_ADD, TASK_TOGGLE, TaskItem, TaskList } from './components.js';
@@ -249,9 +297,11 @@ export function* program(mount) {
 }
 ```
 
+</details>
+
 ### 5. Inicialize o programa — `main.js`
 
-O primeiro `.next()` executa a montagem até o `yield` que entrega a API. O ponto de entrada guarda essa API para uso por código da aplicação.
+Busque o `#app` criado no início. Chame `program(mount).next()` para executar a montagem até o `yield` que entrega a API. Exporte o valor recebido para uso por outros módulos.
 
 ```js
 import { program } from './program.js';
