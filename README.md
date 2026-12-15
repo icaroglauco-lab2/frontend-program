@@ -33,7 +33,7 @@ O elemento `#app` recebe a aplicação. O navegador carrega `main.js` como módu
 
 ### 2. Escreva o iterador — `state.js`
 
-O primeiro `.next()` chega ao `yield` e entrega o valor inicial. A próxima chamada, `.next(reducer)`, retoma o gerador. A função recebida vira o valor de `reduce` e produz o valor entregue pelo próximo `yield`. Guarde este módulo para reutilizá-lo em outras telas. [Iterador no repositório](src/js/state.js)
+Imagine o filtro “Só pendentes”. Ele começa desligado e muda a cada clique. O iterador guarda esse valor. Quem o usa pode ler o valor atual ou enviar uma função para mudá-lo.
 
 ```js
 export function* stateIterator(initial) {
@@ -44,6 +44,20 @@ export function* stateIterator(initial) {
   }
 }
 ```
+
+- **`function* stateIterator(initial)`** define um gerador. Ao chamar `stateIterator(false)`, você recebe um iterador pronto para começar com `false`.
+- **`let state = initial`** guarda o valor atual entre uma chamada e outra. **`while (true)`** repete o ciclo sempre que o iterador avança, com uma pausa em cada `yield`.
+- **`const reduce = yield state`** faz duas coisas em momentos diferentes. Primeiro, `yield state` entrega o valor atual e pausa a função. Na chamada seguinte, o argumento passado a `.next(...)` chega à variável `reduce`.
+- **`state = reduce(state)`** aplica a função recebida ao valor atual. Na próxima volta do laço, o `yield` entrega o valor atualizado.
+
+```js
+const filter = stateIterator(false);
+filter.next().value;              // false, o filtro começa desligado
+filter.next(open => !open).value; // true, agora mostra só as pendentes
+filter.next(open => !open).value; // false, volta a mostrar todas
+```
+
+A função `open => !open` é o reducer neste exemplo. Ela descreve a mudança. O iterador guarda o resultado para o próximo clique. [Iterador no repositório](src/js/state.js)
 
 ### 3. Monte os elementos — `components.js`
 
