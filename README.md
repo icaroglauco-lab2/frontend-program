@@ -7,6 +7,27 @@ Frontend Program é um padrão para montar aplicações JavaScript com Web Compo
 - [Testar a lista de tarefas no GitHub Pages](https://icaroglauco-lab2.github.io/frontend-program/tarefas/)
 - [Ver o código completo da lista de tarefas](tarefas/)
 
+### Arquitetura da lista de tarefas
+
+A página começa em `index.html`, que oferece o lugar onde a lista será montada. `main.js` encontra esse lugar e chama `program(mount).next()`. O primeiro `yield` de `program.js` acontece depois que o programa registra os elementos, monta a lista, conecta os eventos e entrega a API com as operações disponíveis.
+
+```text
+index.html → main.js → program.js → TaskList → TaskItem
+                           ↑           │
+                           └─ eventos ─┘
+
+components.js importa state.js para o filtro da lista e as instruções de cada linha.
+```
+
+| Conceito | Participação na aplicação |
+| --- | --- |
+| **Web Component** | `TaskList` e `TaskItem` são elementos HTML da aplicação. Um organiza o formulário, o filtro e as linhas. O outro exibe uma tarefa e seus controles. |
+| **Gerador e iterador** | `function*` define uma função que pode pausar em `yield`. Ao chamá-la, você recebe um iterador. No programa, o primeiro `.next()` avança até a API. Nos controles da lista, chamadas sucessivas avançam de um valor para outro. |
+| **Reducer** | É a função enviada ao iterador para calcular o próximo valor a partir do atual. No filtro, `open => !open` inverte a seleção. A lista usa o resultado para mostrar ou ocultar linhas. |
+| **Evento e operação** | O formulário emite `task:add` com os campos preenchidos. O programa recebe o evento, chama `addTask()` e entrega os dados atualizados a `view.present(tasks)`. A lista reaproveita as linhas existentes e cria a nova. |
+
+Compare duas ações antes de escrever o código. “Só pendentes” muda o que a lista exibe, então o fluxo fica em `components.js` e usa o iterador de `state.js`. “Adicionar tarefa” altera os dados da aplicação, então o pedido sai do formulário como evento e passa por `program.js` antes de voltar para a tela.
+
 Crie uma pasta vazia chamada `tarefas`. Adicione os cinco arquivos abaixo. Os módulos usam JavaScript nativo no navegador.
 
 ### 1. Crie a página — `index.html`
@@ -33,7 +54,7 @@ Comece pelo título e por um `<div id="app"></div>` vazio dentro de `<main>`. Ab
 
 ### 2. Escreva o iterador — `state.js`
 
-**Entregue o primeiro valor.** O filtro “Só pendentes” começa desligado. Na primeira versão de `state.js`, `function*` cria um gerador e `yield` entrega esse valor ao primeiro `.next().value`.
+**Entregue o primeiro valor.** No passo 3, `TaskList` vai chamar `stateIterator(false)` para começar com “Só pendentes” desligado. Prepare esse iterador agora. Na primeira versão de `state.js`, `yield initial` entrega o valor inicial ao primeiro `.next().value`.
 
 ```js
 export function* stateIterator(initial) {
