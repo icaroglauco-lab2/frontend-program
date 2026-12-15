@@ -1,5 +1,5 @@
-import { COUNTER_ADJUST, CounterElement } from './components.ts';
-import type { AdjustIntent } from './components.ts';
+import { COUNTER_ADJUST, counterTag, registerCounterElements } from './components.ts';
+import type { AdjustIntent, CounterElement } from './components.ts';
 
 export interface CounterAPI {
   adjust(delta: AdjustIntent['delta']): void;
@@ -8,14 +8,13 @@ export interface CounterAPI {
 }
 
 const activeMounts = new WeakSet<HTMLElement>();
-const tag = 'program-counter';
 const limit = 5;
 
 export function* program(mount: HTMLElement): Generator<CounterAPI, void, void> {
   if (activeMounts.has(mount)) throw new Error('O programa já está ativo neste elemento.');
-  if (!customElements.get(tag)) customElements.define(tag, CounterElement);
+  registerCounterElements();
 
-  const view = document.createElement(tag) as CounterElement;
+  const view = document.createElement(counterTag) as CounterElement;
   const rule = `O contador aceita de 0 a ${limit} unidades.`;
   let count = 0;
   let destroyed = false;

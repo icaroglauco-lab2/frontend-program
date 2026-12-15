@@ -1,14 +1,13 @@
-import { COUNTER_ADJUST, CounterElement } from './components.js';
+import { COUNTER_ADJUST, counterTag, registerCounterElements } from './components.js';
 
 const activeMounts = new WeakSet();
-const tag = 'program-counter';
 const limit = 5;
 
 export function* program(mount) {
   if (activeMounts.has(mount)) throw new Error('O programa já está ativo neste elemento.');
-  if (!customElements.get(tag)) customElements.define(tag, CounterElement);
+  registerCounterElements();
 
-  const view = document.createElement(tag);
+  const view = document.createElement(counterTag);
   const rule = `O contador aceita de 0 a ${limit} unidades.`;
   let count = 0;
   let destroyed = false;

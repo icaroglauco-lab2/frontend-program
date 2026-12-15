@@ -1,6 +1,6 @@
 # Frontend Program
 
-Frontend Program é uma arquitetura para organizar aplicações JavaScript com Web Components. Cada componente administra o estado da própria interface. O programa coordena as regras da aplicação, os dados compartilhados e o ciclo de vida. O navegador fornece os elementos HTML e os eventos que conectam essas partes.
+Frontend Program é uma arquitetura para organizar aplicações JavaScript com Web Components. O estado tem três escopos. O programa administra dados e operações da aplicação. O módulo de componentes coordena o estado visual compartilhado por uma área. Cada componente administra o estado da própria instância.
 
 ## Como o framework se organiza
 
@@ -8,7 +8,7 @@ Frontend Program é uma arquitetura para organizar aplicações JavaScript com W
 | --- | --- |
 | [`main.js`](src/js/main.js) | Encontra o elemento de montagem, carrega os estilos e inicializa o programa uma vez. |
 | [`program.js`](src/js/program.js) | Monta os componentes, conecta os eventos, valida as operações e é dono dos dados da aplicação. Expõe uma API com operações nomeadas. |
-| [`components.js`](src/js/components.js) | Define classes que estendem `HTMLElement`. Cada componente cria seus elementos, renderiza os dados recebidos e mantém seu estado de interface. |
+| [`components.js`](src/js/components.js) | Define os `HTMLElement` e coordena o estado visual de alto nível. Cada instância mantém o estado específico de sua interação. |
 | [`state.js`](src/js/state.js) | Define o gerador que recebe uma função de transição e devolve o estado atualizado. |
 
 ## Duas funções para `.next()`
@@ -24,7 +24,7 @@ export const app = first.value;
 
 Chamar `program(mount)` cria o iterador. O primeiro `.next()` executa o corpo de `function* program` até o primeiro `yield`. Nesse intervalo, o programa monta a interface e registra os eventos. O valor entregue é a API da aplicação. Daí em diante, quem usa a API chama seus métodos pelo nome. Ao desmontar, `destroy()` remove o componente e os listeners que o programa registrou. [Inicialização](src/js/main.js) · [Ciclo de vida](src/js/program.js)
 
-### Transicionar o estado de um componente
+### Transicionar o estado visual
 
 ```js
 export function* stateIterator(initial) {
@@ -36,15 +36,17 @@ export function* stateIterator(initial) {
 }
 ```
 
-Cada componente com estado cria um iterador próprio e consome `.next().value` para obter o estado inicial. Na chamada seguinte, `.next(reducer)` envia uma função para o `yield` que estava pausado. O gerador chama essa função com o estado atual e devolve o resultado no próximo `yield`. Um reducer representa uma transição. Ele recebe o estado anterior e retorna um novo estado sem alterar o objeto recebido. O componente usa esse resultado para atualizar o DOM. [Gerador de estado](src/js/state.js) · [Uso em um HTMLElement](src/js/components.js)
+O grupo de componentes e cada componente que tem estado próprio podem usar o mesmo gerador com iteradores separados. A primeira chamada a `.next().value` entrega o estado inicial. A chamada seguinte, `.next(reducer)`, retoma o `yield` com uma função que recebe o estado atual. O próximo `yield` devolve o estado produzido pelo reducer, e o dono desse estado atualiza a interface. [Gerador de estado](src/js/state.js) · [Iteradores de grupo e de instância](src/js/components.js)
 
 ## Onde colocar o estado
 
-- **No componente**, guarde valores ligados àquela instância, como a expansão de um painel ou o texto que a pessoa ainda está digitando. O `HTMLElement` transforma esse estado em elementos, textos e atributos HTML.
-- **No programa**, guarde os dados que precisam valer para a aplicação inteira, como registros, regras de validação e resultados de operações. Quando um componente precisa exibir esses dados, o programa entrega uma projeção com os campos necessários para aquela tela.
-- **No armazenamento escolhido pela aplicação**, guarde o que precisa sobreviver à recarga. O programa coordena a leitura e a gravação, de acordo com o contrato do projeto.
+| Escopo | Onde fica | Quando usar |
+| --- | --- | --- |
+| Global da aplicação | `program` | Dados e resultados que precisam ser consistentes em toda a aplicação. O programa é a fonte do total do contador. |
+| Alto nível da interface | `components` | Estado visual que coordena um grupo de elementos ou componentes. No contador, a visibilidade da regra sincroniza o botão e o painel. O estado pertence àquela área da interface. |
+| Específico do componente | A própria instância de `HTMLElement`, em `components` | Estado de uma interação local. O painel de regras controla a expansão dos próprios detalhes. Duas instâncias podem ter expansões diferentes. |
 
-A mesma interface pode combinar os dois tipos de estado. Um painel pode continuar aberto enquanto os registros que ele exibe mudam. O componente decide se o painel está aberto, e o programa decide quais registros mostrar. [Contrato do programa](PROGRAM.md) · [Skill frontend-program](SKILL.md)
+Para decidir quem deve guardar um valor, identifique quem precisa dele e por quanto tempo. Uma regra de negócio pode exigir os mesmos dados em várias telas. Uma seleção que coordena só uma área da interface pode ficar na composição daquela área. Uma interação isolada pode ficar na instância que a renderiza. A persistência é uma decisão separada. Quando o projeto precisa guardar dados após recarga, o programa coordena leitura e gravação. [Contrato do programa](PROGRAM.md) · [Skill frontend-program](SKILL.md)
 
 ## Como os componentes pedem uma operação
 
@@ -52,7 +54,7 @@ A mesma interface pode combinar os dois tipos de estado. Um painel pode continua
 Pessoa → HTMLElement → CustomEvent → programa → dados para renderizar → HTMLElement
 ```
 
-Quando a pessoa pede uma operação da aplicação, o componente emite um `CustomEvent` com um nome e um `detail` que descrevem a intenção. Com `bubbles: true`, o evento chega ao nó de montagem. O programa confere a origem e o conteúdo, aplica a regra e devolve os dados ou a mensagem para o componente renderizar. Uma ação que só muda a interface pode seguir diretamente pelo iterador da instância. [Eventos emitidos](src/js/components.js) · [Recepção e validação](src/js/program.js)
+Quando a pessoa pede uma operação da aplicação, o componente emite um `CustomEvent` com um nome e um `detail` que descrevem a intenção. Com `bubbles: true`, o evento chega ao nó de montagem. O programa confere a origem e o conteúdo, aplica a regra e devolve os dados ou a mensagem para o componente renderizar. Uma ação visual é tratada no escopo que ela afeta, pelo grupo ou pela instância. [Eventos emitidos](src/js/components.js) · [Recepção e validação](src/js/program.js)
 
 ## Exemplos executáveis
 
