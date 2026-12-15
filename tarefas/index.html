@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Tarefas</title>
-    <script type="module" crossorigin src="../assets/tarefas-DtjTvD74.js"></script>
+    <script type="module" crossorigin src="../assets/tarefas-DR9Pjf_z.js"></script>
     <link rel="modulepreload" crossorigin href="../assets/modulepreload-polyfill-P2Xu9kJm.js">
   </head>
   <body>
@@ -12,5 +12,21 @@
       <h1>Tarefas</h1>
       <div id="app"></div>
     </main>
+    <template id="task-item-template">
+      <h2></h2>
+      <p data-status></p>
+      <button type="button" data-toggle></button>
+      <button type="button" data-details></button>
+      <p data-note hidden></p>
+    </template>
+    <template id="task-list-template">
+      <form>
+        <p><label>Título <input name="title" required maxlength="120"></label></p>
+        <p><label>Instruções (opcional) <input name="note" maxlength="300"></label></p>
+        <button type="submit">Adicionar tarefa</button>
+      </form>
+      <p role="status"></p>
+      <button type="button" aria-pressed="false">Só pendentes</button>
+    </template>
   </body>
 </html>
