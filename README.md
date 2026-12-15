@@ -19,12 +19,19 @@ index.html → main.js → program.js → TaskList → TaskItem
 components.js importa state.js para o filtro da lista e as instruções de cada linha.
 ```
 
-| Conceito | Participação na aplicação |
-| --- | --- |
-| **Web Component** | `TaskList` e `TaskItem` são elementos HTML da aplicação. Um organiza o formulário, o filtro e as linhas. O outro exibe uma tarefa e seus controles. |
-| **Gerador e iterador** | `function*` define uma função que pode pausar em `yield`. Ao chamá-la, você recebe um iterador. No programa, o primeiro `.next()` avança até a API. Nos controles da lista, chamadas sucessivas avançam de um valor para outro. |
-| **Reducer** | É a função enviada ao iterador para calcular o próximo valor a partir do atual. No filtro, `open => !open` inverte a seleção. A lista usa o resultado para mostrar ou ocultar linhas. |
-| **Evento e operação** | O formulário emite `task:add` com os campos preenchidos. O programa recebe o evento, chama `addTask()` e entrega os dados atualizados a `view.present(tasks)`. A lista reaproveita as linhas existentes e cria a nova. |
+#### Como ler os termos do código
+
+**Módulo, função e método.** Cada arquivo JavaScript do tutorial é um módulo. `export` disponibiliza um nome e `import` permite usá-lo em outro arquivo. Uma função é um bloco de código que pode ser chamado. Em `addTask(draft)`, `draft` é o parâmetro que recebe o objeto enviado na chamada. Um método é uma função acessada por meio de um objeto. Em `view.present(tasks)`, `view` é a lista montada e `present` é o método que atualiza suas linhas com as tarefas recebidas.
+
+**Classe, instância e Web Component.** `class TaskItem extends HTMLElement` define como um elemento de tarefa se comporta. `extends HTMLElement` dá à classe as operações de um elemento HTML. Depois de registrar `task-item` com `customElements.define()`, cada `document.createElement('task-item')` cria uma instância, ou seja, uma linha concreta. Dentro da classe, `this` aponta para essa linha e `#title` é um campo privado dela. O navegador chama `connectedCallback()` quando o elemento entra na página. Nesse momento, o componente pode anexar seus controles ao DOM, a estrutura de elementos que o navegador mantém para a página.
+
+**Valor, variável e propriedade.** Em `let state = initial`, `initial` é o valor de partida e `state` é a variável que guarda o valor atual. `let` permite atribuir um novo valor a `state`. `const` mantém o vínculo com o valor atribuído, como em `const view = document.createElement('task-list')`. Ainda é possível atualizar o elemento por meio desse nome. Em `task.title`, o ponto acessa a propriedade `title` do objeto `task`.
+
+**Gerador, iterador, `yield` e `.next()`.** `function*` declara uma função geradora. Ao chamar `stateIterator(false)`, você recebe um iterador, e o corpo da função começa a rodar no primeiro `.next()`. O `yield` pausa a execução e entrega um valor. `.next()` devolve um objeto com `value`, o valor entregue, e `done`, que indica se a função terminou. Em `program.js`, o primeiro `yield` entrega a API. No filtro, cada `yield` entrega o valor visual atual.
+
+**Função de seta e reducer.** Em `open => !open`, `open` é o parâmetro e `!open` é o resultado devolvido pela função. O operador `!` inverte um booleano. Enviada como argumento em `.next(open => !open)`, a função é usada como reducer. Ela recebe o valor atual e calcula o próximo. O iterador guarda esse resultado, e o componente o usa para mostrar ou ocultar linhas.
+
+**Evento, conteúdo e operação.** `new CustomEvent('task:add', { detail, bubbles: true })` cria um aviso com nome e dados. `detail` carrega os campos do formulário, `dispatchEvent()` emite o aviso e `bubbles: true` permite que ele chegue aos elementos ancestrais. `addEventListener()` conecta esse aviso a uma função que o recebe. No tutorial, essa função lê `event.detail` e chama `addTask()`, que valida os dados, acrescenta a tarefa e pede à lista para se atualizar com `view.present(tasks)`.
 
 Compare duas ações antes de escrever o código. “Só pendentes” muda o que a lista exibe, então o fluxo fica em `components.js` e usa o iterador de `state.js`. “Adicionar tarefa” altera os dados da aplicação, então o pedido sai do formulário como evento e passa por `program.js` antes de voltar para a tela.
 
