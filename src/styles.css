@@ -86,3 +86,25 @@ button:focus-visible {
 .counter-rule {
   margin: .25rem 0 0;
 }
+
+.example-guide {
+  margin-top: 2rem;
+}
+
+.example-guide h2 {
+  margin: 0 0 .75rem;
+  font-size: 1.25rem;
+}
+
+.example-guide ol {
+  margin: 0;
+  padding-inline-start: 1.5rem;
+}
+
+.example-guide li + li {
+  margin-top: .75rem;
+}
+
+.example-guide code {
+  overflow-wrap: anywhere;
+}

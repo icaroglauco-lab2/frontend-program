@@ -1,0 +1,70 @@
+import { stateIterator } from './state.js';
+
+export const COUNTER_ADJUST = 'counter:adjust';
+let nextRuleId = 0;
+
+export class CounterElement extends HTMLElement {
+  #state = stateIterator({ expanded: false });
+  #panel = document.createElement('section');
+  #total = document.createElement('output');
+  #feedback = document.createElement('p');
+  #rule = document.createElement('p');
+  #toggle = document.createElement('button');
+
+  constructor() {
+    super();
+    const initial = this.#state.next().value;
+
+    const controls = document.createElement('div');
+    controls.className = 'counter-controls';
+    controls.append(
+      this.#adjustButton('Remover unidade', -1),
+      this.#adjustButton('Adicionar unidade', 1),
+    );
+    this.#panel.className = 'counter';
+    this.#panel.setAttribute('aria-label', 'Contador');
+    this.#total.setAttribute('aria-label', 'Total de unidades');
+    this.#feedback.setAttribute('role', 'status');
+    this.#feedback.className = 'feedback';
+    this.#toggle.type = 'button';
+    this.#toggle.className = 'rule-toggle';
+    this.#rule.id = `counter-rule-${++nextRuleId}`;
+    this.#rule.className = 'counter-rule';
+    this.#toggle.setAttribute('aria-controls', this.#rule.id);
+    this.#toggle.addEventListener('click', () => {
+      const next = this.#state.next(current => ({ ...current, expanded: !current.expanded })).value;
+      this.#renderRule(next.expanded);
+    });
+    this.#renderRule(initial.expanded);
+    this.#panel.append(this.#total, controls, this.#feedback, this.#toggle, this.#rule);
+  }
+
+  connectedCallback() {
+    this.append(this.#panel);
+  }
+
+  present(count, message, rule) {
+    this.#total.value = String(count);
+    this.#feedback.textContent = message;
+    this.#rule.textContent = rule;
+  }
+
+  #renderRule(expanded) {
+    this.#toggle.textContent = expanded ? 'Ocultar regra' : 'Mostrar regra';
+    this.#toggle.setAttribute('aria-expanded', String(expanded));
+    this.#rule.hidden = !expanded;
+  }
+
+  #adjustButton(label, delta) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.addEventListener('click', () => {
+      this.dispatchEvent(new CustomEvent(COUNTER_ADJUST, {
+        detail: { delta },
+        bubbles: true,
+      }));
+    });
+    return button;
+  }
+}

@@ -1,13 +1,15 @@
 # Contrato do exemplo
 
+O exemplo principal usa JavaScript em `src/js/`. O TypeScript Lite usa os módulos `.ts` em `src/` e explicita os tipos do evento, da API e do iterador. As duas versões seguem o mesmo contrato.
+
 ## Estado e responsabilidades
 
 | Estado | Dono | Duração |
 | --- | --- | --- |
 | Regra expandida ou recolhida | `CounterElement`, via iterador próprio | Até desmontar a instância |
-| Total de unidades e limites | `program.ts` | Até destruir o programa ou recarregar |
+| Total de unidades e limites | Módulo `program` | Até destruir o programa ou recarregar |
 | Total exibido e mensagem | Projeção entregue pelo programa ao componente | Até a última operação |
-| Elemento de montagem | `main.ts` | Vida do documento |
+| Elemento de montagem | Módulo `main` | Vida do documento |
 
 O gerador de estado é iniciado no construtor com `.next()`. A transição `.next(current => ({ ...current, expanded: !current.expanded }))` devolve o estado novo. Criar um objeto novo mantém o estado anterior disponível para comparação. O exemplo de terminal mostra as duas transições e verifica o objeto inicial.
 
