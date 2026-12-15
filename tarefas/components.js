@@ -1,6 +1,7 @@
 import { stateIterator } from './state.js';
 
 export const TASK_TOGGLE = 'task:toggle';
+export const TASK_ADD = 'task:add';
 
 export class TaskItem extends HTMLElement {
   #task;
@@ -34,7 +35,7 @@ export class TaskItem extends HTMLElement {
     this.#title.textContent = task.title;
     this.#status.textContent = task.done ? 'Concluída' : 'Pendente';
     this.#toggle.textContent = task.done ? 'Reabrir' : 'Concluir';
-    this.#note.textContent = task.note;
+    this.#note.textContent = task.note || 'Sem instruções.';
   }
 
   #renderInstructions(open) {
@@ -45,6 +46,8 @@ export class TaskItem extends HTMLElement {
 }
 
 export class TaskList extends HTMLElement {
+  #form = document.createElement('form');
+  #formStatus = document.createElement('p');
   #filter = stateIterator(false);
   #pendingOnly = this.#filter.next().value;
   #filterButton = document.createElement('button');
@@ -52,6 +55,20 @@ export class TaskList extends HTMLElement {
 
   constructor() {
     super();
+    this.#form.innerHTML = `
+      <p><label>Título <input name="title" required maxlength="120"></label></p>
+      <p><label>Instruções (opcional) <input name="note" maxlength="300"></label></p>
+      <button type="submit">Adicionar tarefa</button>
+    `;
+    this.#formStatus.setAttribute('role', 'status');
+    this.#form.addEventListener('submit', event => {
+      event.preventDefault();
+      const data = new FormData(this.#form);
+      this.dispatchEvent(new CustomEvent(TASK_ADD, {
+        bubbles: true,
+        detail: { title: data.get('title'), note: data.get('note') },
+      }));
+    });
     this.#filterButton.textContent = 'Só pendentes';
     this.#filterButton.setAttribute('aria-pressed', 'false');
     this.#filterButton.addEventListener('click', () => {
@@ -62,7 +79,14 @@ export class TaskList extends HTMLElement {
   }
 
   connectedCallback() {
-    this.prepend(this.#filterButton);
+    this.prepend(this.#form, this.#formStatus, this.#filterButton);
+  }
+
+  reportAdd(added) {
+    if (added) this.#form.reset();
+    this.#formStatus.textContent = added
+      ? 'Tarefa adicionada.'
+      : 'Informe um título válido para adicionar a tarefa.';
   }
 
   present(tasks) {

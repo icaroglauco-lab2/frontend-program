@@ -1,6 +1,6 @@
 # Frontend Program
 
-Frontend Program é um padrão para montar aplicações JavaScript com Web Components, geradores e uma API de operações. Neste tutorial, você cria uma lista de tarefas que permite concluir itens, mostrar só as pendentes e abrir as instruções de cada tarefa.
+Frontend Program é um padrão para montar aplicações JavaScript com Web Components, geradores e uma API de operações. Neste tutorial, você cria uma lista que permite adicionar tarefas, concluir itens, mostrar só as pendentes e abrir as instruções de cada tarefa.
 
 ## Tutorial · Crie uma aplicação do zero
 
@@ -51,10 +51,13 @@ export function* stateIterator(initial) {
 
 `TaskList` compõe as linhas. O botão “Só pendentes” aplica o filtro aos elementos já montados. `present()` reaproveita cada elemento pelo ID. Assim, ocultar uma linha e mostrá-la novamente preserva as instruções que o visitante abriu.
 
+O formulário também fica em `TaskList`. Ao enviar, `preventDefault()` mantém a página aberta e `FormData` coleta o título e as instruções. O componente emite `task:add` com esses valores em `detail`. Quando o programa chama `reportAdd()`, o componente exibe a confirmação ou o erro. O formulário só é limpo quando a tarefa entra na lista.
+
 ```js
 import { stateIterator } from './state.js';
 
 export const TASK_TOGGLE = 'task:toggle';
+export const TASK_ADD = 'task:add';
 
 export class TaskItem extends HTMLElement {
   #task;
@@ -88,7 +91,7 @@ export class TaskItem extends HTMLElement {
     this.#title.textContent = task.title;
     this.#status.textContent = task.done ? 'Concluída' : 'Pendente';
     this.#toggle.textContent = task.done ? 'Reabrir' : 'Concluir';
-    this.#note.textContent = task.note;
+    this.#note.textContent = task.note || 'Sem instruções.';
   }
 
   #renderInstructions(open) {
@@ -99,6 +102,8 @@ export class TaskItem extends HTMLElement {
 }
 
 export class TaskList extends HTMLElement {
+  #form = document.createElement('form');
+  #formStatus = document.createElement('p');
   #filter = stateIterator(false);
   #pendingOnly = this.#filter.next().value;
   #filterButton = document.createElement('button');
@@ -106,6 +111,20 @@ export class TaskList extends HTMLElement {
 
   constructor() {
     super();
+    this.#form.innerHTML = `
+      <p><label>Título <input name="title" required maxlength="120"></label></p>
+      <p><label>Instruções (opcional) <input name="note" maxlength="300"></label></p>
+      <button type="submit">Adicionar tarefa</button>
+    `;
+    this.#formStatus.setAttribute('role', 'status');
+    this.#form.addEventListener('submit', event => {
+      event.preventDefault();
+      const data = new FormData(this.#form);
+      this.dispatchEvent(new CustomEvent(TASK_ADD, {
+        bubbles: true,
+        detail: { title: data.get('title'), note: data.get('note') },
+      }));
+    });
     this.#filterButton.textContent = 'Só pendentes';
     this.#filterButton.setAttribute('aria-pressed', 'false');
     this.#filterButton.addEventListener('click', () => {
@@ -116,7 +135,14 @@ export class TaskList extends HTMLElement {
   }
 
   connectedCallback() {
-    this.prepend(this.#filterButton);
+    this.prepend(this.#form, this.#formStatus, this.#filterButton);
+  }
+
+  reportAdd(added) {
+    if (added) this.#form.reset();
+    this.#formStatus.textContent = added
+      ? 'Tarefa adicionada.'
+      : 'Informe um título válido para adicionar a tarefa.';
   }
 
   present(tasks) {
@@ -149,10 +175,12 @@ export class TaskList extends HTMLElement {
 
 ### 4. Ligue os eventos às operações — `program.js`
 
-O programa registra os elementos com `customElements.define()` antes de montar a lista. Ele começa com duas tarefas em memória. Quando chega `task:toggle`, confere se o evento veio da linha correspondente. A operação `toggleTask` atende o evento, atualiza a tarefa e envia a lista resultante para `present()`. A mesma operação fica disponível na API.
+O programa registra os elementos com `customElements.define()` antes de montar a lista. Depois, conecta os eventos às operações `addTask()` e `toggleTask()`, também disponíveis na API.
+
+Ao receber `task:add`, `onAdd()` confere a origem do evento e passa `event.detail` para `addTask()`. A operação valida o título, gera um ID, acrescenta a tarefa como pendente e chama `view.present(tasks)`. O componente reaproveita as linhas existentes e cria uma para o ID novo. Ao receber `task:toggle`, o programa valida a linha que enviou o evento e atualiza a tarefa correspondente.
 
 ```js
-import { TASK_TOGGLE, TaskItem, TaskList } from './components.js';
+import { TASK_ADD, TASK_TOGGLE, TaskItem, TaskList } from './components.js';
 
 export function* program(mount) {
   if (!customElements.get('task-item')) customElements.define('task-item', TaskItem);
@@ -163,6 +191,18 @@ export function* program(mount) {
     { id: 'texto', title: 'Revisar texto', note: 'Confira o título e os links.', done: false },
     { id: 'pagina', title: 'Preparar página', note: 'Abra a página no celular.', done: false },
   ];
+  let nextId = 1;
+
+  function addTask(draft) {
+    const title = typeof draft?.title === 'string' ? draft.title.trim() : '';
+    const note = draft?.note ?? '';
+    if (!title || title.length > 120 || typeof note !== 'string' || note.length > 300) return false;
+
+    const task = { id: `tarefa-${nextId++}`, title, note: note.trim(), done: false };
+    tasks = [...tasks, task];
+    view.present(tasks);
+    return true;
+  }
 
   function toggleTask(id) {
     if (!tasks.some(task => task.id === id)) return;
@@ -176,15 +216,22 @@ export function* program(mount) {
     if (view.ownsItem(id, event.target)) toggleTask(id);
   }
 
+  function onAdd(event) {
+    if (!(event instanceof CustomEvent) || event.target !== view) return;
+    view.reportAdd(addTask(event.detail));
+  }
+
   function destroy() {
+    view.removeEventListener(TASK_ADD, onAdd);
     view.removeEventListener(TASK_TOGGLE, onToggle);
     view.remove();
   }
 
   view.addEventListener(TASK_TOGGLE, onToggle);
+  view.addEventListener(TASK_ADD, onAdd);
   mount.append(view);
   view.present(tasks);
-  yield Object.freeze({ toggleTask, destroy });
+  yield Object.freeze({ addTask, toggleTask, destroy });
 }
 ```
 
@@ -217,6 +264,8 @@ Abra [a aplicação local](http://127.0.0.1:4173/).
 2. Clique em “Concluir” na primeira tarefa e ative “Só pendentes”. A primeira linha deve sumir.
 3. Desative “Só pendentes”. A primeira tarefa deve voltar concluída e com as instruções abertas.
 4. Clique em “Reabrir”. A tarefa deve voltar a aparecer quando “Só pendentes” estiver ativo.
+5. Com “Só pendentes” ativo, preencha “Título” com “Publicar tutorial” e as instruções com “Conferir a lista no Pages”. Clique em “Adicionar tarefa”. A nova linha aparece como pendente, o formulário limpa os campos e a página confirma a inclusão.
+6. Abra as instruções da nova tarefa. Depois, envie um título contendo só espaços. A página informa o erro e a lista mantém os mesmos itens.
 
 Para adaptar a estrutura a outro projeto, comece pelas operações que sua aplicação precisa oferecer. Escreva essas operações no programa, ligue os botões por eventos e faça `present()` exibir os resultados. [Contrato do programa](PROGRAM.md) · [Skill frontend-program](SKILL.md)
 
