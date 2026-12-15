@@ -19,20 +19,6 @@ index.html → main.js → program.js → TaskList → TaskItem
 components.js importa state.js para o filtro da lista e as instruções de cada linha.
 ```
 
-#### Como ler os termos do código
-
-**Módulo, função e método.** Cada arquivo JavaScript do tutorial é um módulo. `export` disponibiliza um nome e `import` permite usá-lo em outro arquivo. Uma função é um bloco de código que pode ser chamado. Em `addTask(draft)`, `draft` é o parâmetro que recebe o objeto enviado na chamada. Um método é uma função acessada por meio de um objeto. Em `view.present(tasks)`, `view` é a lista montada e `present` é o método que atualiza suas linhas com as tarefas recebidas.
-
-**Classe, instância e Web Component.** `class TaskItem extends HTMLElement` define como um elemento de tarefa se comporta. `extends HTMLElement` dá à classe as operações de um elemento HTML. Depois de registrar `task-item` com `customElements.define()`, cada `document.createElement('task-item')` cria uma instância, ou seja, uma linha concreta. Dentro da classe, `this` aponta para essa linha e `#title` é um campo privado dela. O navegador chama `connectedCallback()` quando o elemento entra na página. Nesse momento, o componente pode anexar seus controles ao DOM, a estrutura de elementos que o navegador mantém para a página.
-
-**Valor, variável e propriedade.** Em `let state = initial`, `initial` é o valor de partida e `state` é a variável que guarda o valor atual. `let` permite atribuir um novo valor a `state`. `const` mantém o vínculo com o valor atribuído, como em `const view = document.createElement('task-list')`. Ainda é possível atualizar o elemento por meio desse nome. Em `task.title`, o ponto acessa a propriedade `title` do objeto `task`.
-
-**Gerador, iterador, `yield` e `.next()`.** `function*` declara uma função geradora. Ao chamar `stateIterator(false)`, você recebe um iterador, e o corpo da função começa a rodar no primeiro `.next()`. O `yield` pausa a execução e entrega um valor. `.next()` devolve um objeto com `value`, o valor entregue, e `done`, que indica se a função terminou. Em `program.js`, o primeiro `yield` entrega a API. No filtro, cada `yield` entrega o valor visual atual.
-
-**Função de seta e reducer.** Em `open => !open`, `open` é o parâmetro e `!open` é o resultado devolvido pela função. O operador `!` inverte um booleano. Enviada como argumento em `.next(open => !open)`, a função é usada como reducer. Ela recebe o valor atual e calcula o próximo. O iterador guarda esse resultado, e o componente o usa para mostrar ou ocultar linhas.
-
-**Evento, conteúdo e operação.** `new CustomEvent('task:add', { detail, bubbles: true })` cria um aviso com nome e dados. `detail` carrega os campos do formulário, `dispatchEvent()` emite o aviso e `bubbles: true` permite que ele chegue aos elementos ancestrais. `addEventListener()` conecta esse aviso a uma função que o recebe. No tutorial, essa função lê `event.detail` e chama `addTask()`, que valida os dados, acrescenta a tarefa e pede à lista para se atualizar com `view.present(tasks)`.
-
 Compare duas ações antes de escrever o código. “Só pendentes” muda o que a lista exibe, então o fluxo fica em `components.js` e usa o iterador de `state.js`. “Adicionar tarefa” altera os dados da aplicação, então o pedido sai do formulário como evento e passa por `program.js` antes de voltar para a tela.
 
 Crie uma pasta vazia chamada `tarefas`. Adicione os cinco arquivos abaixo. Os módulos usam JavaScript nativo no navegador.
@@ -59,6 +45,8 @@ Comece pelo título e por um `<div id="app"></div>` vazio dentro de `<main>`. Ab
 </html>
 ```
 
+O **DOM** é a estrutura de elementos que o navegador cria a partir desse HTML. No passo 5, `document.getElementById('app')` encontra o elemento escrito aqui. O atributo `type="module"` permite que `main.js` importe funções de outros arquivos.
+
 ### 2. Escreva o iterador — `state.js`
 
 **Entregue o primeiro valor.** No passo 3, `TaskList` vai chamar `stateIterator(false)` para começar com “Só pendentes” desligado. Prepare esse iterador agora. Na primeira versão de `state.js`, `yield initial` entrega o valor inicial ao primeiro `.next().value`.
@@ -69,6 +57,8 @@ export function* stateIterator(initial) {
 }
 ```
 
+`function*` declara um **gerador**. A chamada `stateIterator(false)` cria um **iterador**, que começa a executar o corpo da função no primeiro `.next()`. `yield initial` pausa o gerador e entrega um resultado com `value: false` e `done: false`. `export` disponibiliza a função para os outros módulos do tutorial.
+
 **Receba uma mudança.** Substitua `yield initial` pelas três linhas abaixo. A primeira chamada ainda entrega o valor inicial e pausa no primeiro `yield`. A segunda, `.next(open => !open)`, retoma a função e entrega o argumento na variável `reduce`. A última linha publica o resultado da mudança.
 
 ```js
@@ -76,6 +66,8 @@ let state = initial;
 const reduce = yield state;
 yield reduce(state);
 ```
+
+`let state` cria uma variável que pode receber outro valor. `const reduce` guarda a função que chega ao retomar o primeiro `yield`. `reduce(state)` chama essa função com o valor atual.
 
 **Repita o ciclo.** Para aceitar o terceiro clique e os próximos, mantenha `state` fora do laço e repita a pausa e a transição em `while (true)`. Este é o arquivo completo de `state.js`.
 
@@ -98,20 +90,46 @@ filter.next(open => !open).value; // true, agora mostra só as pendentes
 filter.next(open => !open).value; // false, volta a mostrar todas
 ```
 
-A função `open => !open` é o reducer neste exemplo. Ela descreve a mudança. O iterador guarda o resultado para o próximo clique. [Iterador no repositório](src/js/state.js)
+A expressão `open => !open` é uma **função de seta**. `open` é o parâmetro e `!` inverte o booleano recebido. Aqui ela atua como **reducer**, a função que calcula o próximo valor. O iterador guarda o resultado para o próximo clique. [Iterador no repositório](src/js/state.js)
 
 ### 3. Monte os elementos — `components.js`
 
-**Primeiro, uma linha de tarefa.** Crie `TaskItem` estendendo `HTMLElement`. Adicione os elementos de título, situação e instruções. Em `connectedCallback()`, insira-os no DOM. Em `present(task)`, use os dados recebidos para preencher a linha.
+**Primeiro, uma linha de tarefa.** Comece pela classe `TaskItem` e pelo título. A classe define como cada linha se comporta. Com `extends HTMLElement`, cada instância da classe é um elemento HTML que pode ser inserido no DOM. O navegador chama `connectedCallback()` ao inserir essa instância na página.
 
 ```js
-this.#title.textContent = task.title;
+export class TaskItem extends HTMLElement {
+  #title = document.createElement('h2');
+
+  connectedCallback() {
+    this.append(this.#title);
+  }
+
+  present(task) {
+    this.#title.textContent = task.title;
+  }
+}
+```
+
+`#title` é um **campo privado** da classe. `this` aponta para a linha atual. `present(task)` é um **método**, uma função chamada por meio do elemento. Ele recebe a tarefa como parâmetro. Em `task.title`, o ponto acessa a propriedade `title` do objeto. Acrescente a situação ao método.
+
+```js
 this.#status.textContent = task.done ? 'Concluída' : 'Pendente';
 ```
 
 Acrescente os botões. “Ver instruções” usa o iterador do passo 2 para abrir e fechar o texto da linha. “Concluir” emite `task:toggle` com o ID da tarefa. No passo 4, o programa recebe esse pedido.
 
-**Depois, a lista.** Crie `TaskList` e guarde cada linha num `Map` pelo ID. Em `present(tasks)`, crie um `task-item` para cada ID novo e atualize os elementos que já existem. Ligue “Só pendentes” ao iterador. O filtro usa `element.hidden` para ocultar uma linha, então as instruções que ela tinha abertas continuam abertas quando ela volta.
+**Depois, a lista.** Crie `TaskList` e guarde cada linha num `Map`. Um mapa associa uma chave a um valor. Aqui, a chave é o ID da tarefa e o valor contém o elemento já criado.
+
+```js
+let entry = this.#rows.get(task.id);
+if (!entry) {
+  entry = { element: document.createElement('task-item'), done: task.done };
+  this.#rows.set(task.id, entry);
+  this.append(entry.element);
+}
+```
+
+Em `present(tasks)`, execute esse trecho para cada tarefa e use `entry.element.present(task)` para atualizar a linha. O filtro usa `element.hidden` para ocultar uma linha, então as instruções continuam abertas quando ela volta.
 
 **Por fim, o formulário.** Em `TaskList`, crie o formulário com os campos `title` e `note`. No evento `submit`, use `preventDefault()` para manter a página aberta e `FormData` para ler os campos. Envie os valores ao programa em `detail`.
 
@@ -121,6 +139,8 @@ this.dispatchEvent(new CustomEvent(TASK_ADD, {
   detail: { title: data.get('title'), note: data.get('note') },
 }));
 ```
+
+`CustomEvent` cria um **evento** com o nome definido em `TASK_ADD`. O objeto `detail` carrega os campos do formulário. `dispatchEvent()` emite o evento, e `bubbles: true` permite que ele suba pelo DOM.
 
 Acrescente `reportAdd()` para mostrar a confirmação ou o erro e limpar o formulário após uma inclusão bem-sucedida. Confira onde cada trecho entra no arquivo completo.
 
@@ -251,18 +271,35 @@ export class TaskList extends HTMLElement {
 
 ### 4. Ligue os eventos às operações — `program.js`
 
-**Prepare a montagem.** Importe as classes e as constantes dos eventos. Dentro de `function* program(mount)`, registre os elementos com `customElements.define()`. Em seguida, crie a lista e as duas tarefas iniciais.
+**Prepare a montagem.** Cada arquivo JavaScript do tutorial é um **módulo**. Use `import` para trazer os nomes que `components.js` disponibiliza com `export`.
+
+```js
+import { TASK_ADD, TASK_TOGGLE, TaskItem, TaskList } from './components.js';
+```
+
+Dentro de `function* program(mount)`, registre os elementos e crie a lista. `customElements.define()` associa o nome HTML à classe. `document.createElement()` cria uma instância dessa classe. `const view` mantém a referência à lista, cujas linhas você pode atualizar depois.
+
+```js
+if (!customElements.get('task-item')) customElements.define('task-item', TaskItem);
+if (!customElements.get('task-list')) customElements.define('task-list', TaskList);
+
+const view = document.createElement('task-list');
+```
 
 **Implemente as operações.** Em `addTask()`, valide o título, crie o ID, acrescente a tarefa como pendente e chame `view.present(tasks)`. Em `toggleTask()`, localize a tarefa pelo ID, inverta `done` e reapresente a lista.
 
-**Conecte os eventos.** Registre `onAdd` e `onToggle` na lista. Ao receber `task:add`, `onAdd` confere a origem do evento, passa `event.detail` para `addTask()` e entrega o resultado ao formulário.
+**Conecte os eventos.** `addEventListener()` associa um evento a uma função chamada quando ele é emitido. Ao receber `task:add`, `onAdd` confere a origem. `event.detail` contém os dados do formulário, que chegam como argumento a `addTask()`. `reportAdd()` devolve o resultado à tela.
 
 ```js
 function onAdd(event) {
   if (!(event instanceof CustomEvent) || event.target !== view) return;
   view.reportAdd(addTask(event.detail));
 }
+
+view.addEventListener(TASK_ADD, onAdd);
 ```
+
+Repita a ligação com `view.addEventListener(TASK_TOGGLE, onToggle)` para acompanhar os cliques nos botões de concluir.
 
 Monte a lista em `mount` e use `yield` para disponibilizar as operações. Inclua `destroy()` para remover os listeners e desmontar a lista.
 
