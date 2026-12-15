@@ -12,7 +12,7 @@ O exemplo principal usa JavaScript em `src/js/`. O TypeScript Lite usa os módul
 | Total exibido e mensagem | Projeção entregue pelo programa ao componente | Até a última operação |
 | Elemento de montagem | Módulo `main` | Vida do documento |
 
-O grupo e o painel usam iteradores independentes, inicializados no construtor com `.next()`. Cada chamada a `.next(reducer)` devolve um novo estado para seu dono renderizar. O exemplo de terminal mostra o protocolo do iterador com duas transições.
+O grupo e o painel usam instâncias independentes de `createComponentState()`, inicializadas no construtor com `.next()`. Cada chamada a `.next(reducer)` devolve um novo estado para seu dono renderizar. A função geradora descreve as pausas e transições; cada chamada cria um iterador que avança com `.next()`. O tutorial do README acompanha o protocolo com duas transições.
 
 ## Evento e política
 
@@ -24,9 +24,9 @@ O grupo e o painel usam iteradores independentes, inicializados no construtor co
 
 ## Ciclo de vida e API
 
-A chamada a `program(mount)` cria um iterador. No primeiro `.next()`, o programa registra os elementos diretamente com `customElements.define()`, monta o contador e entrega um objeto de API congelado. `adjust(delta)` aplica a regra, `snapshot()` devolve uma leitura do total e `destroy()` remove o listener e desmonta o elemento. Uma montagem ativa impede iniciar outro programa no mesmo nó. `destroy()` pode ser chamado mais de uma vez.
+A chamada a `program(mount)` cria um iterador a partir do gerador do ciclo de vida. No primeiro `.next()`, o programa registra os elementos diretamente com `customElements.define()`, monta o contador e entrega um objeto de API congelado. `adjust(delta)` aplica a regra, `snapshot()` devolve uma leitura do total e `destroy()` remove o listener e desmonta o elemento. Uma montagem ativa impede iniciar outro programa no mesmo nó. `destroy()` pode ser chamado mais de uma vez.
 
 ## Verificação
 
-- O exemplo de terminal percorreu o estado inicial, a abertura e o fechamento e confirmou que o objeto inicial permaneceu intacto.
+- O tutorial mostra o estado inicial, a abertura e o fechamento e explica por que o objeto inicial permanece intacto.
 - Nas duas versões, o Chromium passou pelos limites de 0 e 5, pelos botões de adição e remoção e pelo reset ao recarregar. Ocultar e reabrir a regra preservou os detalhes expandidos. Fechar os detalhes manteve o painel aberto. Os testes abrangeram desktop com teclado e celular emulado a 320 px com toque.

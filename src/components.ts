@@ -1,4 +1,4 @@
-import { stateIterator } from './state.ts';
+import { createComponentState } from './state.ts';
 
 export const COUNTER_ADJUST = 'counter:adjust';
 export type AdjustIntent = Readonly<{ delta: 1 | -1 }>;
@@ -13,7 +13,7 @@ declare global {
 export const ruleTag = 'program-counter-rule';
 
 export class CounterRuleElement extends HTMLElement {
-  readonly #state = stateIterator<Readonly<{ detailsExpanded: boolean }>>({
+  readonly #state = createComponentState<Readonly<{ detailsExpanded: boolean }>>({
     detailsExpanded: false,
   });
   readonly #rule = document.createElement('p');
@@ -56,7 +56,7 @@ export class CounterRuleElement extends HTMLElement {
 }
 
 export class CounterElement extends HTMLElement {
-  readonly #groupState = stateIterator<Readonly<{ ruleVisible: boolean }>>({ ruleVisible: false });
+  readonly #groupState = createComponentState<Readonly<{ ruleVisible: boolean }>>({ ruleVisible: false });
   readonly #panel = document.createElement('section');
   readonly #total = document.createElement('output');
   readonly #feedback = document.createElement('p');

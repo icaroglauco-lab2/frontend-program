@@ -6,8 +6,6 @@
   "engines": { "node": ">=22.18.0" },
   "scripts": {
     "dev": "vite",
-    "example:state": "node examples/estado.js",
-    "example:state:lite": "node examples/estado.ts",
     "check": "tsc --noEmit",
     "build": "npm run check && vite build",
     "preview": "vite preview"

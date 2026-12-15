@@ -1,4 +1,4 @@
-export function* stateIterator<State>(
+export function* createComponentState<State>(
   initial: State,
 ): Generator<State, never, (current: State) => State> {
   let state = initial;

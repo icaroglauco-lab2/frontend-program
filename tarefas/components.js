@@ -1,11 +1,11 @@
-import { stateIterator } from './state.js';
+import { createComponentState } from './state.js';
 
 export const TASK_TOGGLE = 'task:toggle';
 export const TASK_ADD = 'task:add';
 
 export class TaskItem extends HTMLElement {
   #task;
-  #instructions = stateIterator(false);
+  #instructions = createComponentState(false);
   #title = document.createElement('h2');
   #status = document.createElement('p');
   #toggle = document.createElement('button');
@@ -48,7 +48,7 @@ export class TaskItem extends HTMLElement {
 export class TaskList extends HTMLElement {
   #form = document.createElement('form');
   #formStatus = document.createElement('p');
-  #filter = stateIterator(false);
+  #filter = createComponentState(false);
   #pendingOnly = this.#filter.next().value;
   #filterButton = document.createElement('button');
   #rows = new Map();

@@ -1,4 +1,4 @@
-export function* stateIterator(initial) {
+export function* createComponentState(initial) {
   let state = initial;
   while (true) {
     const reduce = yield state;

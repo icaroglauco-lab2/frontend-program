@@ -19,7 +19,7 @@ index.html → main.js → program.js → TaskList → TaskItem
 components.js importa state.js para o filtro da lista e as instruções de cada linha.
 ```
 
-Compare duas ações antes de escrever o código. “Só pendentes” muda o que a lista exibe, então o fluxo fica em `components.js` e usa o iterador de `state.js`. “Adicionar tarefa” altera os dados da aplicação, então o pedido sai do formulário como evento e passa por `program.js` antes de voltar para a tela.
+Compare duas ações antes de escrever o código. “Só pendentes” muda o que a lista exibe, então o fluxo fica em `components.js` e usa `createComponentState()` de `state.js`. “Adicionar tarefa” altera os dados da aplicação, então o pedido sai do formulário como evento e passa por `program.js` antes de voltar para a tela.
 
 Crie uma pasta vazia chamada `tarefas`. Adicione os cinco arquivos abaixo. Os módulos usam JavaScript nativo no navegador.
 
@@ -47,32 +47,45 @@ Comece pelo título e por um `<div id="app"></div>` vazio dentro de `<main>`. Ab
 
 O **DOM** é a estrutura de elementos que o navegador cria a partir desse HTML. No passo 5, `document.getElementById('app')` encontra o elemento escrito aqui. O atributo `type="module"` permite que `main.js` importe funções de outros arquivos.
 
-### 2. Escreva o iterador — `state.js`
+### 2. Crie o estado de interação — `state.js`
 
-**Entregue o primeiro valor.** No passo 3, `TaskList` vai chamar `stateIterator(false)` para começar com “Só pendentes” desligado. Prepare esse iterador agora. Na primeira versão de `state.js`, `yield initial` entrega o valor inicial ao primeiro `.next().value`.
+Antes de ligar o filtro à tela, construa a pequena máquina que guarda seu valor. Ela começa em `false` porque “Só pendentes” está desligado. O nome `createComponentState` diz para que a função serve nesta aplicação: criar estado de interação de um componente. O nome do mecanismo é outro: `function*` declara um **gerador**; quando chamado, ele devolve um **iterador**, que controla a execução pausada desse gerador.
+
+**Entregue o primeiro valor.** Comece com a versão mínima. Chamar `createComponentState(false)` ainda não executa `yield`: o gerador só começa quando alguém chama `.next()`. Essa primeira chamada avança até `yield initial`, pausa ali e devolve um objeto. Seu `.value` contém `false`; `.done` é `false`, pois o gerador não terminou.
 
 ```js
-export function* stateIterator(initial) {
+export function* createComponentState(initial) {
   yield initial;
 }
 ```
 
-`function*` declara um **gerador**. A chamada `stateIterator(false)` cria um **iterador**, que começa a executar o corpo da função no primeiro `.next()`. `yield initial` pausa o gerador e entrega um resultado com `value: false` e `done: false`. `export` disponibiliza a função para os outros módulos do tutorial.
-
-**Receba uma mudança.** Substitua `yield initial` pelas três linhas abaixo. A primeira chamada ainda entrega o valor inicial e pausa no primeiro `yield`. A segunda, `.next(open => !open)`, retoma a função e entrega o argumento na variável `reduce`. A última linha publica o resultado da mudança.
+Veja cada papel isolado, sem depender ainda do componente:
 
 ```js
-let state = initial;
-const reduce = yield state;
-yield reduce(state);
+const filterState = createComponentState(false); // cria o iterador; o corpo ainda não rodou
+const firstResult = filterState.next();           // roda até yield e pausa
+console.log(firstResult.value);                   // false: filtro desligado
+console.log(firstResult.done);                    // false: ainda há execução após a pausa
 ```
 
-`let state` cria uma variável que pode receber outro valor. `const reduce` guarda a função que chega ao retomar o primeiro `yield`. `reduce(state)` chama essa função com o valor atual.
+`export` torna a função disponível para outros módulos. `initial` é o parâmetro que recebe o argumento `false`. `yield` entrega um valor e suspende a execução naquele ponto; por isso a chamada seguinte pode continuar dali.
 
-**Repita o ciclo.** Para aceitar o terceiro clique e os próximos, mantenha `state` fora do laço e repita a pausa e a transição em `while (true)`. Este é o arquivo completo de `state.js`.
+**Receba uma mudança.** Agora o gerador precisa receber uma regra para calcular o próximo valor. Em um gerador, o argumento de `.next(regra)` aparece como resultado da expressão `yield` onde a execução estava pausada. Por isso, a chamada seguinte retoma a função, atribui a regra a `reduce`, calcula o novo valor e o entrega em outro `yield`.
 
 ```js
-export function* stateIterator(initial) {
+export function* createComponentState(initial) {
+  let state = initial;
+  const reduce = yield state;
+  yield reduce(state);
+}
+```
+
+`let state` cria um nome cujo valor pode mudar. `const reduce` guarda a função recebida ao retomar o primeiro `yield`. `reduce(state)` chama essa função com o valor atual. A variável `state` fica entre as pausas: é assim que o iterador lembra o valor anterior.
+
+**Repita o ciclo.** Um filtro pode ser clicado muitas vezes. O laço mantém o gerador disponível: cada volta entrega o estado atual e espera pela próxima função de transição. A atribuição `state = reduce(state)` guarda o resultado para o ciclo seguinte. Este é o arquivo completo de `state.js`.
+
+```js
+export function* createComponentState(initial) {
   let state = initial;
   while (true) {
     const reduce = yield state;
@@ -81,16 +94,16 @@ export function* stateIterator(initial) {
 }
 ```
 
-No trecho a seguir, acompanhe o valor do filtro a cada chamada.
+Agora acompanhe a conversa entre o chamador e o gerador. A cada clique, `.next()` retoma o ponto de pausa, passa uma função que inverte o booleano e recebe de volta o novo valor em `.value`.
 
 ```js
-const filter = stateIterator(false);
-filter.next().value;              // false, o filtro começa desligado
-filter.next(open => !open).value; // true, agora mostra só as pendentes
-filter.next(open => !open).value; // false, volta a mostrar todas
+const filterState = createComponentState(false);
+filterState.next().value;                              // false: filtro desligado
+filterState.next(onlyPending => !onlyPending).value; // true: mostrar só pendentes
+filterState.next(onlyPending => !onlyPending).value; // false: mostrar todas
 ```
 
-A expressão `open => !open` é uma **função de seta**. `open` é o parâmetro e `!` inverte o booleano recebido. Aqui ela atua como **reducer**, a função que calcula o próximo valor. O iterador guarda o resultado para o próximo clique. [Iterador no repositório](src/js/state.js)
+A expressão `onlyPending => !onlyPending` é uma **função de seta**: recebe o valor atual e devolve o oposto. Como recebe um estado e calcula o seguinte, ela atua como **reducer**. O componente guarda esse iterador e decide quando redesenhar a tela com o valor recebido. [Implementação JavaScript](src/js/state.js) · [Implementação TypeScript Lite](src/state.ts)
 
 ### 3. Monte os elementos — `components.js`
 
@@ -148,14 +161,14 @@ Acrescente `reportAdd()` para mostrar a confirmação ou o erro e limpar o formu
 <summary>Ver components.js completo</summary>
 
 ```js
-import { stateIterator } from './state.js';
+import { createComponentState } from './state.js';
 
 export const TASK_TOGGLE = 'task:toggle';
 export const TASK_ADD = 'task:add';
 
 export class TaskItem extends HTMLElement {
   #task;
-  #instructions = stateIterator(false);
+  #instructions = createComponentState(false);
   #title = document.createElement('h2');
   #status = document.createElement('p');
   #toggle = document.createElement('button');
@@ -198,7 +211,7 @@ export class TaskItem extends HTMLElement {
 export class TaskList extends HTMLElement {
   #form = document.createElement('form');
   #formStatus = document.createElement('p');
-  #filter = stateIterator(false);
+  #filter = createComponentState(false);
   #pendingOnly = this.#filter.next().value;
   #filterButton = document.createElement('button');
   #rows = new Map();
@@ -402,6 +415,12 @@ Para adaptar a estrutura a outro projeto, comece pelas operações que sua aplic
 
 - [JavaScript · Versão principal](https://icaroglauco-lab2.github.io/frontend-program/)
 - [TypeScript Lite · Versão secundária com contratos tipados](https://icaroglauco-lab2.github.io/frontend-program/lite/)
+- [Aplicação completa · Estante de leitura](https://icaroglauco-lab2.github.io/frontend-program/examples/leituras/): adicione livros, filtre a lista e marque leituras concluídas. [Código-fonte](examples/leituras/)
+- [Aplicação completa · Temporizador de foco](https://icaroglauco-lab2.github.io/frontend-program/examples/foco/): escolha uma duração, inicie, pause e reinicie a sessão. [Código-fonte](examples/foco/)
+
+Cada exemplo contém sua própria página HTML, estilos, componentes, programa e ponto de entrada. A estante mostra operações sobre uma coleção; o temporizador demonstra ciclo de vida e operações controladas pelo programa. Os dois usam CSS próprio para mostrar como a mesma arquitetura pode receber identidades visuais diferentes.
+
+[Guia da estrutura e do fluxo de cada exemplo](examples/README.md)
 
 Com Node.js 22.18 ou superior, rode na raiz do repositório:
 
@@ -410,7 +429,7 @@ npm ci
 npm run dev
 ```
 
-O Vite serve JavaScript em `/` e TypeScript Lite em `/lite/`. Use `npm run example:state` para acompanhar o iterador no terminal. Use `npm run build` e `npm run preview` para executar a compilação de produção.
+O Vite serve JavaScript em `/` e TypeScript Lite em `/lite/`. Use `npm run build` e `npm run preview` para executar a compilação de produção.
 
 ## Origem
 

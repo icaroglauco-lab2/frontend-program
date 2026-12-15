@@ -15,4 +15,4 @@ Leia o contrato de arquitetura do projeto, o ponto de entrada e os módulos exis
 - Registre em `PROGRAM.md` a propriedade e duração de cada estado, eventos e payloads, fonte canônica dos dados, ciclo de vida e limites.
 - Verifique uma transição válida e um limite ou erro pelo fluxo real. Diferencie essa evidência do resultado de compilação.
 
-O [exemplo de terminal](examples/estado.js) mostra o protocolo de reducers. O [exemplo em JavaScript](src/js/main.js) mostra o percurso entre componente, evento e API. A [versão TypeScript Lite](src/main.ts) explicita os tipos do mesmo contrato.
+O [tutorial da lista de tarefas](tarefas/) constrói uma aplicação completa, do HTML aos eventos, operações e renderização. Os exemplos de [estante de leitura](examples/leituras/) e [temporizador de foco](examples/foco/) mostram aplicações completas com estilos e interações distintas. O [exemplo em JavaScript](src/js/main.js) mostra o percurso entre componente, evento e API. A [versão TypeScript Lite](src/main.ts) explicita os tipos do mesmo contrato.

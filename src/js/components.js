@@ -1,4 +1,4 @@
-import { stateIterator } from './state.js';
+import { createComponentState } from './state.js';
 
 export const COUNTER_ADJUST = 'counter:adjust';
 let nextRuleId = 0;
@@ -6,7 +6,7 @@ let nextRuleId = 0;
 export const ruleTag = 'program-counter-rule';
 
 export class CounterRuleElement extends HTMLElement {
-  #state = stateIterator({
+  #state = createComponentState({
     detailsExpanded: false,
   });
   #rule = document.createElement('p');
@@ -49,7 +49,7 @@ export class CounterRuleElement extends HTMLElement {
 }
 
 export class CounterElement extends HTMLElement {
-  #groupState = stateIterator({ ruleVisible: false });
+  #groupState = createComponentState({ ruleVisible: false });
   #panel = document.createElement('section');
   #total = document.createElement('output');
   #feedback = document.createElement('p');
