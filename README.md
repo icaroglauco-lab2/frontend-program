@@ -4,6 +4,9 @@ Frontend Program é um padrão para montar aplicações JavaScript com Web Compo
 
 ## Tutorial · Crie uma aplicação do zero
 
+- [Testar a lista de tarefas no GitHub Pages](https://icaroglauco-lab2.github.io/frontend-program/tarefas/)
+- [Ver o código completo da lista de tarefas](tarefas/)
+
 Crie uma pasta vazia chamada `tarefas`. Adicione os cinco arquivos abaixo. Os módulos usam JavaScript nativo no navegador.
 
 ### 1. Crie a página — `index.html`
