@@ -1,0 +1,88 @@
+:root {
+  font: 1rem/1.55 system-ui, sans-serif;
+  color: #232938;
+  background: #eef2f9;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 33rem;
+  margin-inline: auto;
+  padding: clamp(1.25rem, 6vw, 4rem) 1rem;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(1.85rem, 5vw, 2.65rem);
+  line-height: 1.1;
+  letter-spacing: -.02em;
+}
+
+main > p {
+  margin: .75rem 0 1.5rem;
+  color: #444e64;
+}
+
+.counter {
+  padding: clamp(1rem, 4vw, 1.5rem);
+  border: 1px solid #a7b5cc;
+  border-radius: .75rem;
+  background: #fff;
+}
+
+.counter output {
+  display: block;
+  margin-bottom: .75rem;
+  font-size: 3rem;
+  font-weight: 720;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.counter-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+button {
+  min-height: 44px;
+  padding: .5rem .85rem;
+  border: 1px solid #26457e;
+  border-radius: .45rem;
+  background: #fff;
+  color: #26457e;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.counter-controls button:last-child {
+  color: white;
+  background: #26457e;
+}
+
+button:focus-visible {
+  outline: 2px solid #26457e;
+  outline-offset: 3px;
+}
+
+.feedback {
+  min-height: 1.55em;
+  margin: .5rem 0;
+  color: #7f302e;
+}
+
+.rule-toggle {
+  border: 0;
+  padding-inline: .25rem;
+  text-decoration: underline;
+  text-underline-offset: .25em;
+}
+
+.counter-rule {
+  margin: .25rem 0 0;
+}
