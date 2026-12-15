@@ -42,12 +42,30 @@ Comece pelo título e por um `<div id="app"></div>` vazio dentro de `<main>`. Ab
       <h1>Tarefas</h1>
       <div id="app"></div>
     </main>
+    <template id="task-item-template">
+      <h2></h2>
+      <p data-status></p>
+      <button type="button" data-toggle></button>
+      <button type="button" data-details></button>
+      <p data-note hidden></p>
+    </template>
+    <template id="task-list-template">
+      <form>
+        <p><label>Título <input name="title" required maxlength="120"></label></p>
+        <p><label>Instruções (opcional) <input name="note" maxlength="300"></label></p>
+        <button type="submit">Adicionar tarefa</button>
+      </form>
+      <p role="status"></p>
+      <button type="button" aria-pressed="false">Só pendentes</button>
+    </template>
     <script type="module" src="./main.js"></script>
   </body>
 </html>
 ```
 
 O **DOM** é a estrutura de elementos que o navegador cria a partir desse HTML. No passo 5, `document.getElementById('app')` encontra o elemento escrito aqui. O atributo `type="module"` permite que `main.js` importe funções de outros arquivos.
+
+Um **template HTML** guarda a estrutura de um componente sem exibi-la na página. Aqui, `task-item-template` descreve uma linha e `task-list-template` descreve o formulário e o filtro. Cada instância clona `template.content` com `cloneNode(true)`, que copia também os elementos internos. Assim, duas tarefas podem partir do mesmo HTML e receber títulos, eventos e estados independentes.
 
 ### 2. Guarde a coleção no programa — `state.js`
 
@@ -87,10 +105,11 @@ A função de seta recebe a lista atual e devolve uma nova. Por isso, ela é cha
 
 ```js
 export class TaskItem extends HTMLElement {
-  #title = document.createElement('h2');
+  #content = document.querySelector('#task-item-template').content.cloneNode(true);
+  #title = this.#content.querySelector('h2');
 
   connectedCallback() {
-    this.append(this.#title);
+    this.append(this.#content);
   }
 
   present(task) {
@@ -135,7 +154,7 @@ if (!entry) {
 
 Em `present(tasks)`, execute esse trecho para cada tarefa e use `entry.element.present(task)` para atualizar a linha. O filtro usa `element.hidden` para ocultar uma linha, então as instruções continuam abertas quando ela volta.
 
-**Por fim, o formulário.** Em `TaskList`, crie o formulário com os campos `title` e `note`. No evento `submit`, use `preventDefault()` para manter a página aberta e `FormData` para ler os campos. Envie os valores ao programa em `detail`.
+**Por fim, o formulário.** Em `TaskList`, copie `task-list-template` e encontre o formulário dentro da cópia. No evento `submit`, use `preventDefault()` para manter a página aberta e `FormData` para ler os campos `title` e `note`. Envie os valores ao programa em `detail`.
 
 ```js
 this.dispatchEvent(new CustomEvent(TASK_ADD, {
@@ -155,14 +174,18 @@ Acrescente `reportAdd()` para mostrar a confirmação ou o erro e limpar o formu
 export const TASK_TOGGLE = 'task:toggle';
 export const TASK_ADD = 'task:add';
 
+const itemTemplate = document.querySelector('#task-item-template');
+const listTemplate = document.querySelector('#task-list-template');
+
 export class TaskItem extends HTMLElement {
   #task;
   #states = this.attachInternals().states;
-  #title = document.createElement('h2');
-  #status = document.createElement('p');
-  #toggle = document.createElement('button');
-  #details = document.createElement('button');
-  #note = document.createElement('p');
+  #content = itemTemplate.content.cloneNode(true);
+  #title = this.#content.querySelector('h2');
+  #status = this.#content.querySelector('[data-status]');
+  #toggle = this.#content.querySelector('[data-toggle]');
+  #details = this.#content.querySelector('[data-details]');
+  #note = this.#content.querySelector('[data-note]');
 
   constructor() {
     super();
@@ -182,7 +205,7 @@ export class TaskItem extends HTMLElement {
   }
 
   connectedCallback() {
-    this.append(this.#title, this.#status, this.#toggle, ' ', this.#details, this.#note);
+    this.append(this.#content);
   }
 
   get done() {
@@ -207,20 +230,15 @@ export class TaskItem extends HTMLElement {
 }
 
 export class TaskList extends HTMLElement {
-  #form = document.createElement('form');
-  #formStatus = document.createElement('p');
+  #content = listTemplate.content.cloneNode(true);
+  #form = this.#content.querySelector('form');
+  #formStatus = this.#content.querySelector('[role="status"]');
   #states = this.attachInternals().states;
-  #filterButton = document.createElement('button');
+  #filterButton = this.#content.querySelector('button[aria-pressed]');
   #rows = new Map();
 
   constructor() {
     super();
-    this.#form.innerHTML = `
-      <p><label>Título <input name="title" required maxlength="120"></label></p>
-      <p><label>Instruções (opcional) <input name="note" maxlength="300"></label></p>
-      <button type="submit">Adicionar tarefa</button>
-    `;
-    this.#formStatus.setAttribute('role', 'status');
     this.#form.addEventListener('submit', event => {
       event.preventDefault();
       const data = new FormData(this.#form);
@@ -229,8 +247,6 @@ export class TaskList extends HTMLElement {
         detail: { title: data.get('title'), note: data.get('note') },
       }));
     });
-    this.#filterButton.textContent = 'Só pendentes';
-    this.#filterButton.setAttribute('aria-pressed', 'false');
     this.#filterButton.addEventListener('click', () => {
       const pendingOnly = !this.#states.has('pending-only');
       if (pendingOnly) this.#states.add('pending-only');
@@ -241,7 +257,7 @@ export class TaskList extends HTMLElement {
   }
 
   connectedCallback() {
-    this.prepend(this.#form, this.#formStatus, this.#filterButton);
+    this.prepend(this.#content);
   }
 
   reportAdd(added) {

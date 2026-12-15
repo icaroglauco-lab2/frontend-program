@@ -2,6 +2,7 @@ export const BOOK_ADD = 'book:add';
 export const BOOK_TOGGLE = 'book:toggle';
 export const shelfTag = 'reading-shelf';
 export const bookTag = 'shelf-book';
+const bookTemplate = document.querySelector('#shelf-book-template');
 
 export class ShelfBook extends HTMLElement {
   #states = this.attachInternals().states;
@@ -88,30 +89,22 @@ export class ReadingShelf extends HTMLElement {
       entry.className = 'book-entry';
       entry.setAttribute('role', 'article');
       entry.read = book.read;
-      const cover = document.createElement('div');
-      cover.className = `book-cover cover-${book.cover}`;
-      cover.setAttribute('aria-hidden', 'true');
-      cover.innerHTML = '<span></span><span></span><span></span>';
-      const info = document.createElement('div');
-      info.className = 'book-info';
-      const title = document.createElement('h3');
+      const content = bookTemplate.content.cloneNode(true);
+      content.querySelector('.book-cover').classList.add(`cover-${book.cover}`);
+      const title = content.querySelector('h3');
       title.textContent = book.title;
-      const author = document.createElement('p');
+      const author = content.querySelector('.book-info p');
       author.textContent = book.author;
-      const action = document.createElement('button');
-      action.className = 'book-action';
-      action.type = 'button';
+      const action = content.querySelector('.book-action');
       action.textContent = book.read ? 'Marcar como não lido' : 'Marcar como lido';
       action.setAttribute('aria-pressed', String(book.read));
       action.addEventListener('click', () => this.dispatchEvent(new CustomEvent(BOOK_TOGGLE, {
         bubbles: true,
         detail: { id: book.id },
       })));
-      info.append(title, author, action);
-      const badge = document.createElement('span');
-      badge.className = 'book-badge';
+      const badge = content.querySelector('.book-badge');
       badge.textContent = book.read ? 'LIDO' : 'QUERO LER';
-      entry.append(cover, info, badge);
+      entry.append(content);
       this.#list.append(entry);
     }
     this.#count.textContent = `${books.length} ${books.length === 1 ? 'livro' : 'livros'}`;

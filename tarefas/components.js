@@ -1,14 +1,18 @@
 export const TASK_TOGGLE = 'task:toggle';
 export const TASK_ADD = 'task:add';
 
+const itemTemplate = document.querySelector('#task-item-template');
+const listTemplate = document.querySelector('#task-list-template');
+
 export class TaskItem extends HTMLElement {
   #task;
   #states = this.attachInternals().states;
-  #title = document.createElement('h2');
-  #status = document.createElement('p');
-  #toggle = document.createElement('button');
-  #details = document.createElement('button');
-  #note = document.createElement('p');
+  #content = itemTemplate.content.cloneNode(true);
+  #title = this.#content.querySelector('h2');
+  #status = this.#content.querySelector('[data-status]');
+  #toggle = this.#content.querySelector('[data-toggle]');
+  #details = this.#content.querySelector('[data-details]');
+  #note = this.#content.querySelector('[data-note]');
 
   constructor() {
     super();
@@ -28,7 +32,7 @@ export class TaskItem extends HTMLElement {
   }
 
   connectedCallback() {
-    this.append(this.#title, this.#status, this.#toggle, ' ', this.#details, this.#note);
+    this.append(this.#content);
   }
 
   get done() {
@@ -53,20 +57,15 @@ export class TaskItem extends HTMLElement {
 }
 
 export class TaskList extends HTMLElement {
-  #form = document.createElement('form');
-  #formStatus = document.createElement('p');
+  #content = listTemplate.content.cloneNode(true);
+  #form = this.#content.querySelector('form');
+  #formStatus = this.#content.querySelector('[role="status"]');
   #states = this.attachInternals().states;
-  #filterButton = document.createElement('button');
+  #filterButton = this.#content.querySelector('button[aria-pressed]');
   #rows = new Map();
 
   constructor() {
     super();
-    this.#form.innerHTML = `
-      <p><label>Título <input name="title" required maxlength="120"></label></p>
-      <p><label>Instruções (opcional) <input name="note" maxlength="300"></label></p>
-      <button type="submit">Adicionar tarefa</button>
-    `;
-    this.#formStatus.setAttribute('role', 'status');
     this.#form.addEventListener('submit', event => {
       event.preventDefault();
       const data = new FormData(this.#form);
@@ -75,8 +74,6 @@ export class TaskList extends HTMLElement {
         detail: { title: data.get('title'), note: data.get('note') },
       }));
     });
-    this.#filterButton.textContent = 'Só pendentes';
-    this.#filterButton.setAttribute('aria-pressed', 'false');
     this.#filterButton.addEventListener('click', () => {
       const pendingOnly = !this.#states.has('pending-only');
       if (pendingOnly) this.#states.add('pending-only');
@@ -87,7 +84,7 @@ export class TaskList extends HTMLElement {
   }
 
   connectedCallback() {
-    this.prepend(this.#form, this.#formStatus, this.#filterButton);
+    this.prepend(this.#content);
   }
 
   reportAdd(added) {
