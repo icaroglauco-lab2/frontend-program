@@ -1,30 +1,36 @@
 # Frontend Program
 
-Frontend Program é uma arquitetura para organizar aplicações JavaScript com Web Components. O estado tem três escopos. O programa administra dados e operações da aplicação. O módulo de componentes coordena o estado visual compartilhado por uma área. Cada componente administra o estado da própria instância.
+Frontend Program é um padrão para montar aplicações JavaScript com Web Components, geradores e uma API de operações. Neste tutorial, você cria uma lista de tarefas que permite concluir itens, mostrar só as pendentes e abrir as instruções de cada tarefa.
 
-## Como o framework se organiza
+## Tutorial · Crie uma aplicação do zero
 
-| Módulo | Responsabilidade |
-| --- | --- |
-| [`main.js`](src/js/main.js) | Encontra o elemento de montagem, carrega os estilos e inicializa o programa uma vez. |
-| [`program.js`](src/js/program.js) | Monta os componentes, conecta os eventos, valida as operações e é dono dos dados da aplicação. Expõe uma API com operações nomeadas. |
-| [`components.js`](src/js/components.js) | Define os `HTMLElement` e coordena o estado visual de alto nível. Cada instância mantém o estado específico de sua interação. |
-| [`state.js`](src/js/state.js) | Define o gerador que recebe uma função de transição e devolve o estado atualizado. |
+Crie uma pasta vazia chamada `tarefas`. Adicione os cinco arquivos abaixo. Os módulos usam JavaScript nativo no navegador.
 
-## Duas funções para `.next()`
+### 1. Crie a página — `index.html`
 
-### Inicializar o programa
+O elemento `#app` recebe a aplicação. O navegador carrega `main.js` como módulo para que ele possa importar o restante do código.
 
-```js
-const first = program(mount).next();
-if (first.done) throw new Error('O programa não entregou a API.');
-
-export const app = first.value;
+```html
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Tarefas</title>
+  </head>
+  <body>
+    <main>
+      <h1>Tarefas</h1>
+      <div id="app"></div>
+    </main>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
 ```
 
-Chamar `program(mount)` cria o iterador. O primeiro `.next()` executa o corpo de `function* program` até o primeiro `yield`. Nesse intervalo, o programa monta a interface e registra os eventos. O valor entregue é a API da aplicação. Daí em diante, quem usa a API chama seus métodos pelo nome. Ao desmontar, `destroy()` remove o componente e os listeners que o programa registrou. [Inicialização](src/js/main.js) · [Ciclo de vida](src/js/program.js)
+### 2. Escreva o iterador — `state.js`
 
-### Transicionar o estado visual
+O primeiro `.next()` chega ao `yield` e entrega o valor inicial. A próxima chamada, `.next(reducer)`, retoma o gerador. A função recebida vira o valor de `reduce` e produz o valor entregue pelo próximo `yield`. Guarde este módulo para reutilizá-lo em outras telas. [Iterador no repositório](src/js/state.js)
 
 ```js
 export function* stateIterator(initial) {
@@ -36,40 +42,198 @@ export function* stateIterator(initial) {
 }
 ```
 
-O grupo de componentes e cada componente que tem estado próprio podem usar o mesmo gerador com iteradores separados. A primeira chamada a `.next().value` entrega o estado inicial. A chamada seguinte, `.next(reducer)`, retoma o `yield` com uma função que recebe o estado atual. O próximo `yield` devolve o estado produzido pelo reducer, e o dono desse estado atualiza a interface. [Gerador de estado](src/js/state.js) · [Iteradores de grupo e de instância](src/js/components.js)
+### 3. Monte os elementos — `components.js`
 
-## Onde colocar o estado
+`TaskItem` renderiza uma tarefa. Clicar em “Ver instruções” alterna o texto daquela linha. Clicar em “Concluir” emite `task:toggle` com o ID da tarefa para que o programa decida o que mudar.
 
-| Escopo | Onde fica | Quando usar |
-| --- | --- | --- |
-| Global da aplicação | `program` | Dados e resultados que precisam ser consistentes em toda a aplicação. O programa é a fonte do total do contador. |
-| Alto nível da interface | `components` | Estado visual que coordena um grupo de elementos ou componentes. No contador, a visibilidade da regra sincroniza o botão e o painel. O estado pertence àquela área da interface. |
-| Específico do componente | A própria instância de `HTMLElement`, em `components` | Estado de uma interação local. O painel de regras controla a expansão dos próprios detalhes. Duas instâncias podem ter expansões diferentes. |
+`TaskList` compõe as linhas. O botão “Só pendentes” aplica o filtro aos elementos já montados. `present()` reaproveita cada elemento pelo ID. Assim, ocultar uma linha e mostrá-la novamente preserva as instruções que o visitante abriu.
 
-Para decidir quem deve guardar um valor, identifique quem precisa dele e por quanto tempo. Uma regra de negócio pode exigir os mesmos dados em várias telas. Uma seleção que coordena só uma área da interface pode ficar na composição daquela área. Uma interação isolada pode ficar na instância que a renderiza. A persistência é uma decisão separada. Quando o projeto precisa guardar dados após recarga, o programa coordena leitura e gravação. [Contrato do programa](PROGRAM.md) · [Skill frontend-program](SKILL.md)
+```js
+import { stateIterator } from './state.js';
 
-## Como os componentes pedem uma operação
+export const TASK_TOGGLE = 'task:toggle';
 
-```text
-Pessoa → HTMLElement → CustomEvent → programa → dados para renderizar → HTMLElement
+class TaskItem extends HTMLElement {
+  #task;
+  #instructions = stateIterator(false);
+  #title = document.createElement('h2');
+  #status = document.createElement('p');
+  #toggle = document.createElement('button');
+  #details = document.createElement('button');
+  #note = document.createElement('p');
+
+  constructor() {
+    super();
+    this.#renderInstructions(this.#instructions.next().value);
+    this.#details.addEventListener('click', () => {
+      this.#renderInstructions(this.#instructions.next(open => !open).value);
+    });
+    this.#toggle.addEventListener('click', () => {
+      this.dispatchEvent(new CustomEvent(TASK_TOGGLE, {
+        bubbles: true,
+        detail: { id: this.#task.id },
+      }));
+    });
+  }
+
+  connectedCallback() {
+    this.append(this.#title, this.#status, this.#toggle, ' ', this.#details, this.#note);
+  }
+
+  present(task) {
+    this.#task = task;
+    this.#title.textContent = task.title;
+    this.#status.textContent = task.done ? 'Concluída' : 'Pendente';
+    this.#toggle.textContent = task.done ? 'Reabrir' : 'Concluir';
+    this.#note.textContent = task.note;
+  }
+
+  #renderInstructions(open) {
+    this.#details.textContent = open ? 'Ocultar instruções' : 'Ver instruções';
+    this.#details.setAttribute('aria-expanded', String(open));
+    this.#note.hidden = !open;
+  }
+}
+
+class TaskList extends HTMLElement {
+  #filter = stateIterator(false);
+  #pendingOnly = this.#filter.next().value;
+  #filterButton = document.createElement('button');
+  #rows = new Map();
+
+  constructor() {
+    super();
+    this.#filterButton.textContent = 'Só pendentes';
+    this.#filterButton.setAttribute('aria-pressed', 'false');
+    this.#filterButton.addEventListener('click', () => {
+      this.#pendingOnly = this.#filter.next(onlyPending => !onlyPending).value;
+      this.#filterButton.setAttribute('aria-pressed', String(this.#pendingOnly));
+      this.#applyFilter();
+    });
+  }
+
+  connectedCallback() {
+    this.prepend(this.#filterButton);
+  }
+
+  present(tasks) {
+    for (const task of tasks) {
+      let entry = this.#rows.get(task.id);
+      if (!entry) {
+        entry = { element: document.createElement('task-item'), done: task.done };
+        this.#rows.set(task.id, entry);
+        this.append(entry.element);
+      }
+      entry.done = task.done;
+      entry.element.present(task);
+    }
+    this.#applyFilter();
+  }
+
+  ownsItem(id, element) {
+    return this.#rows.get(id)?.element === element;
+  }
+
+  #applyFilter() {
+    for (const { element, done } of this.#rows.values()) {
+      const hide = this.#pendingOnly && done;
+      if (hide && element.contains(document.activeElement)) this.#filterButton.focus();
+      element.hidden = hide;
+    }
+  }
+}
+
+export function registerTaskElements() {
+  if (!customElements.get('task-item')) customElements.define('task-item', TaskItem);
+  if (!customElements.get('task-list')) customElements.define('task-list', TaskList);
+}
 ```
 
-Quando a pessoa pede uma operação da aplicação, o componente emite um `CustomEvent` com um nome e um `detail` que descrevem a intenção. Com `bubbles: true`, o evento chega ao nó de montagem. O programa confere a origem e o conteúdo, aplica a regra e devolve os dados ou a mensagem para o componente renderizar. Uma ação visual é tratada no escopo que ela afeta, pelo grupo ou pela instância. [Eventos emitidos](src/js/components.js) · [Recepção e validação](src/js/program.js)
+### 4. Ligue os eventos às operações — `program.js`
 
-## Exemplos executáveis
+O programa começa com duas tarefas em memória. Quando chega `task:toggle`, o programa confere se o evento veio da linha correspondente. A mesma operação `toggleTask` atende esse evento e fica disponível na API. Ela atualiza a tarefa e envia a lista resultante para `present()`.
+
+```js
+import { TASK_TOGGLE, registerTaskElements } from './components.js';
+
+export function* program(mount) {
+  registerTaskElements();
+  const view = document.createElement('task-list');
+  let tasks = [
+    { id: 'texto', title: 'Revisar texto', note: 'Confira o título e os links.', done: false },
+    { id: 'pagina', title: 'Preparar página', note: 'Abra a página no celular.', done: false },
+  ];
+
+  function toggleTask(id) {
+    if (!tasks.some(task => task.id === id)) return;
+    tasks = tasks.map(task => task.id === id ? { ...task, done: !task.done } : task);
+    view.present(tasks);
+  }
+
+  function onToggle(event) {
+    if (!(event instanceof CustomEvent)) return;
+    const id = event.detail?.id;
+    if (view.ownsItem(id, event.target)) toggleTask(id);
+  }
+
+  function destroy() {
+    view.removeEventListener(TASK_TOGGLE, onToggle);
+    view.remove();
+  }
+
+  view.addEventListener(TASK_TOGGLE, onToggle);
+  mount.append(view);
+  view.present(tasks);
+  yield Object.freeze({ toggleTask, destroy });
+}
+```
+
+### 5. Inicialize o programa — `main.js`
+
+O primeiro `.next()` executa a montagem até o `yield` que entrega a API. O ponto de entrada guarda essa API para uso por código da aplicação.
+
+```js
+import { program } from './program.js';
+
+const mount = document.getElementById('app');
+if (!mount) throw new Error('Elemento #app ausente.');
+
+const first = program(mount).next();
+if (first.done) throw new Error('O programa não entregou a API.');
+export const app = first.value;
+```
+
+### 6. Rode e experimente
+
+Com Python instalado, execute na pasta `tarefas`:
+
+```sh
+python -m http.server 4173 --bind 127.0.0.1
+```
+
+Abra [a aplicação local](http://127.0.0.1:4173/).
+
+1. Em “Revisar texto”, clique em “Ver instruções”. Confira que “Preparar página” continua recolhida.
+2. Clique em “Concluir” na primeira tarefa e ative “Só pendentes”. A primeira linha deve sumir.
+3. Desative “Só pendentes”. A primeira tarefa deve voltar concluída e com as instruções abertas.
+4. Clique em “Reabrir”. A tarefa deve voltar a aparecer quando “Só pendentes” estiver ativo.
+
+Para adaptar a estrutura a outro projeto, comece pelas operações que sua aplicação precisa oferecer. Escreva essas operações no programa, ligue os botões por eventos e faça `present()` exibir os resultados. [Contrato do programa](PROGRAM.md) · [Skill frontend-program](SKILL.md)
+
+## Exemplos no repositório
 
 - [JavaScript · Versão principal](https://icaroglauco-lab2.github.io/frontend-program/)
 - [TypeScript Lite · Versão secundária com contratos tipados](https://icaroglauco-lab2.github.io/frontend-program/lite/)
 
-Execute os comandos na raiz do repositório com Node.js 22.18 ou superior.
+Com Node.js 22.18 ou superior, rode na raiz do repositório:
 
 ```sh
 npm ci
 npm run dev
 ```
 
-O Vite serve JavaScript em `/` e TypeScript Lite em `/lite/`. Para acompanhar só o iterador de estado, execute `npm run example:state` ou `npm run example:state:lite`. Para conferir a compilação de produção, use `npm run build` e `npm run preview`.
+O Vite serve JavaScript em `/` e TypeScript Lite em `/lite/`. Use `npm run example:state` para acompanhar o iterador no terminal. Use `npm run build` e `npm run preview` para executar a compilação de produção.
 
 ## Origem
 
-O Lumira usa o mesmo princípio de separar componentes, estado e regras. Nele, `src/program.ts` exporta uma fábrica comum e `programGenerator()` coordena a montagem no laboratório. As versões deste repositório colocam `function* program()` no módulo do programa para tornar esse ciclo visível. [Fábrica do Lumira](https://github.com/icaroglauco-lab2/lumira-frontend-cognoscere/blob/2a7595f160fbe61f9ae296b2a867e1609ef333b3/src/program.ts#L23) · [Gerador de montagem do Lumira](https://github.com/icaroglauco-lab2/lumira-frontend-cognoscere/blob/2a7595f160fbe61f9ae296b2a867e1609ef333b3/src/componenting-demo-lab.ts#L965)
+O Lumira separa a composição da interface, os componentes e as regras do programa. Nele, `src/program.ts` exporta uma fábrica e `programGenerator()` coordena a montagem no laboratório. As versões deste repositório colocam `function* program()` no módulo do programa para mostrar a montagem a partir do primeiro `yield`. [Fábrica do Lumira](https://github.com/icaroglauco-lab2/lumira-frontend-cognoscere/blob/2a7595f160fbe61f9ae296b2a867e1609ef333b3/src/program.ts#L23) · [Gerador de montagem do Lumira](https://github.com/icaroglauco-lab2/lumira-frontend-cognoscere/blob/2a7595f160fbe61f9ae296b2a867e1609ef333b3/src/componenting-demo-lab.ts#L965)
